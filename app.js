@@ -412,7 +412,7 @@ import('./labor/labor.js').then(l => {
       const s = abgleich.sicht(), radio = dienst.radioStand();
       return {
         heute: tagPlus(0), zeit: s.zeit, termine: s.termine || [], aufgaben: s.aufgaben || [], routinen: s.routinen || [], tage: s.tage || {}, standards: s.standards || [], orte: s.orte || [],
-        hinweise: s.hinweise || [], kacheln: s.kacheln || {}, radio: { songs: radio.songs || [], vorrat: radio.vorrat || [] }
+        hinweise: s.hinweise || [], kacheln: s.kacheln || {}, radio: { songs: radio.songs || [], vorrat: radio.vorrat || [], notizen: radio.notizen || [], gewichte: radio.gewichte || [] }
       };
     },
     aendern(befehle, text) { if (dienst.verbindung()) aendern(befehle, text); else toast('Die App ist noch nicht verbunden.'); },

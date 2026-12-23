@@ -5,16 +5,29 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 const GRENZE = 200000; // Zeichen je Eintrag, damit ein Experiment den Speicher der App nicht füllt
 const einfrieren = o => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(einfrieren); } return o; };
 
-/** Speicher eines Experiments, nur auf diesem Gerät und nur unter seinem eigenen Namen. */
+const VORNE = 'labor:', ZEITEN = 'labor-zeiten';
+/** Wann zuletzt geändert, je Eintrag: Grundlage für den Abgleich zwischen Geräten (labor/abgleich.js) */
+export const zeiten = () => lies(ZEITEN) || {};
+export const zeitenSchreiben = z => schreib(ZEITEN, z);
+let nachAenderung = () => {};
+export const beiSpeichern = tun => { nachAenderung = tun; };
+
+/**
+ * Speicher eines Experiments unter seinem eigenen Namen. Einträge werden zwischen Davids Geräten abgeglichen,
+ * außer der Name beginnt mit „_“ (Zwischenspeicher, nur dieses Gerät).
+ */
 export function speicherFuer(id) {
-  const k = name => `labor:${id}:${name}`;
+  const k = name => `${VORNE}${id}:${name}`;
+  const gemerkt = name => { if (name.startsWith('_')) return; zeitenSchreiben({ ...zeiten(), [`${id}:${name}`]: Date.now() }); nachAenderung(); };
   return {
     lies: (name, ersatz = null) => lies(k(name)) ?? ersatz,
     schreib(name, wert) {
-      if (JSON.stringify(wert).length > GRENZE) throw new Error('Zu viele Daten für diesen Speicher.');
-      schreib(k(name), wert);
+      const text = JSON.stringify(wert);
+      if (text.length > GRENZE) throw new Error('Zu viele Daten für diesen Speicher.');
+      if (text === localStorage.getItem(k(name))) return;
+      schreib(k(name), wert); gemerkt(name);
     },
-    loesche: name => localStorage.removeItem(k(name)),
+    loesche(name) { if (localStorage.getItem(k(name)) !== null) { localStorage.removeItem(k(name)); gemerkt(name); } },
     namen: () => Object.keys(localStorage).filter(x => x.startsWith(k(''))).map(x => x.slice(k('').length))
   };
 }

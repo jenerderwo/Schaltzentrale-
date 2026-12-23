@@ -20,6 +20,24 @@ export function beispiel() {
     ],
     routinen: [], tage: {}, standards: [], hinweise: [{ text: 'Paket kommt heute.', mailId: '' }],
     kacheln: { uebersicht: [{ gruppe: 'Planung', kacheln: [{ name: 'Kalender', info: 'Termine', url: 'https://example.com' }] }], werkstatt: [] },
-    radio: { songs: [], vorrat: [] }
+    radio: musik(h)
+  };
+}
+/** Erfundener Hörverlauf über acht Wochen, bei jedem Aufruf gleich. */
+function musik(heute) {
+  const arten = ['warm', 'roh', 'hypnotisch', 'Raum hörbar', 'tanzbar', 'leise-karg', 'Bläser', 'instrumental', 'schräg'], songs = [];
+  let z = 7;
+  const w = n => (z = (z * 1103 + 12345) % 65536) % n;
+  for (let i = 0; i < 160; i++) {
+    const tag = new Date(heute + 'T12:00'); tag.setDate(tag.getDate() - 56 + Math.floor(i * 57 / 160));
+    const e = [arten[w(9)], arten[w(9)], arten[w(9)]].filter((x, n, l) => l.indexOf(x) === n);
+    const reaktion = e.includes('warm') && w(3) ? 'Like' : e.includes('schräg') && w(2) ? 'entfernt' : ['gehört', 'gehört', 'übersprungen', 'Like', 'gehört'][w(5)];
+    songs.push([tag.toLocaleDateString('sv-SE'), 'Radio', i + 1, 'Band ' + (w(60) + 1), 'Lied ' + (i + 1), 'Album', e.join('; '), 'nein', reaktion, ['Profil', 'Profil', 'Rand', 'Nachzug'][w(4)], '', 1.2, 'spotify:track:beispiel' + i, '']);
+  }
+  return {
+    songs: [['Datum', 'Playlist', 'Nr.', 'Künstler', 'Titel', 'Album', 'Eigenschaften', 'Einstreu', 'Reaktion', 'Herkunft', 'Richtung', 'Score', 'Spotify-Kennung', 'Reaktion geprüft am'], ...songs],
+    vorrat: [['Künstler', 'Titel', 'Album', 'Eigenschaften', 'Herkunft', 'Richtung', 'Spotify-URI', 'Angelegt', 'Status', 'Lauf'], ['Band 99', 'Neues Lied', 'Album', 'warm; roh', 'Profil', '', 'spotify:track:beispielneu', heute, 'offen', '1']],
+    notizen: [['Datum', 'Künstler', 'Werk', 'Song', 'Eigenschaften', 'Richtung', 'Quelle', 'Spotify-Kennung'], [heute, 'Band 3', '', '', 'Raum hörbar', 'positiv', 'Beispiel', '']],
+    gewichte: [['Eigenschaft', 'Gewicht', 'Startwert', 'Achse'], ...arten.map((a, i) => [a, 0, i % 3 ? 0.3 : 0, 'Klang'])]
   };
 }

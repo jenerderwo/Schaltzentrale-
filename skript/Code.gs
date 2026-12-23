@@ -396,6 +396,7 @@ function zeileAnhaengen(blatt, kopf, zeile) {
 // ---------- Labor ----------
 /** Jedes Experiment darf eine eigene Funktion labor_<id> haben (Datei „Labor“). Fehler bleiben beim Experiment. */
 function laborAntwort(id, anfrage) {
+  if (id === '_abgleich') return { labor: laborSpeicherAbgleich(anfrage) };
   const f = /^[a-z0-9-]+$/.test(id) ? globalThis['labor_' + id.replace(/-/g, '_')] : null;
   if (typeof f !== 'function') return { fehler: 'labor', text: 'Das Google-Skript kennt dieses Experiment noch nicht.' };
   try {
@@ -403,6 +404,48 @@ function laborAntwort(id, anfrage) {
   } catch (err) {
     console.error(err);
     return { fehler: 'labor', text: String(err.message || err).slice(0, 300) };
+  }
+}
+
+/**
+ * Speicher der Experimente für alle Geräte. Der jüngere Stand eines Eintrags gewinnt.
+ * neu: { Eintrag: { t: Zeit, w: Text oder null (gelöscht) } }, zeiten: { Eintrag: Zeit } wie auf dem Gerät.
+ * Antwort: { neuer: Einträge, die das Gerät noch nicht kennt, zuViel: [Einträge, die nicht mehr hineinpassen] }
+ * Eine Skripteigenschaft fasst nur 9 kB, deshalb liegen längere Texte in Stücken: LABOR:<Eintrag> und LABOR:<Eintrag>#1, #2 …
+ */
+function laborSpeicherAbgleich(anfrage) {
+  const STUECK = 2800, HOECHSTENS = 300000; // Zeichen; ein Zeichen kann 3 Bytes brauchen
+  const ablage = PropertiesService.getScriptProperties(), sperre = LockService.getScriptLock(), zuViel = [];
+  sperre.waitLock(20000);
+  try {
+    let alles = ablage.getProperties();
+    const kopf = function (e) { return alles['LABOR:' + e] ? JSON.parse(alles['LABOR:' + e]) : null; };
+    let belegt = Object.keys(alles).reduce(function (n, k) { return n + (k.startsWith('LABOR:') ? alles[k].length : 0); }, 0);
+    Object.keys(anfrage.neu || {}).forEach(function (e) {
+      const n = anfrage.neu[e], alt = kopf(e);
+      if (!/^[a-z0-9-]+:[\s\S]{1,200}$/.test(e) || (alt && alt.t >= n.t)) return;
+      const text = n.w === null ? '' : String(n.w);
+      if (belegt + text.length > HOECHSTENS) { zuViel.push(e); return; }
+      belegt += text.length;
+      const stuecke = {}, zahl = Math.ceil(text.length / STUECK);
+      for (let i = 0; i < zahl; i++) stuecke['LABOR:' + e + '#' + (i + 1)] = text.slice(i * STUECK, (i + 1) * STUECK);
+      stuecke['LABOR:' + e] = JSON.stringify({ t: n.t, n: zahl, weg: n.w === null });
+      ablage.setProperties(stuecke);
+      for (let i = zahl + 1; alt && i <= alt.n; i++) ablage.deleteProperty('LABOR:' + e + '#' + i);
+    });
+    alles = ablage.getProperties();
+    const neuer = {}, zeiten = anfrage.zeiten || {};
+    Object.keys(alles).forEach(function (k) {
+      if (!k.startsWith('LABOR:') || /#\d+$/.test(k)) return;
+      const e = k.slice(6), m = kopf(e);
+      if (zeiten[e] >= m.t) return;
+      let text = '';
+      for (let i = 1; i <= m.n; i++) text += alles[k + '#' + i];
+      neuer[e] = { t: m.t, w: m.weg ? null : text };
+    });
+    return { neuer: neuer, zuViel: zuViel };
+  } finally {
+    sperre.releaseLock();
   }
 }
 

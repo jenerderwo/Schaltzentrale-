@@ -1,7 +1,8 @@
 // Das Labor: Experimente ein- und ausschalten, öffnen und einsperren. Ein Fehler hier drin berührt die übrige App nicht.
 import { lies, schreib } from '../dienst.js';
+import { erstelleGeraeteabgleich } from './abgleich.js';
 import { EXPERIMENTE } from './liste.js';
-import { esc, flaeche, werkzeugFuer } from './werkzeug.js';
+import { beiSpeichern, esc, flaeche, werkzeugFuer } from './werkzeug.js';
 
 const AN = 'labor-an', WACHE = 'labor-wache', STARTFRIST = 2500;
 const $ = id => document.getElementById(id);
@@ -144,7 +145,12 @@ export function starteLabor(app) {
     if (an.has(id)) oeffne(id, angaben);
     else if (zu(id)) app.melde(`Dafür bitte erst „${zu(id).name}“ im Labor einschalten.`);
   }
-  zeichneKacheln(); zeichneKarten(); ausAdresse();
+  // Notizen und Einstellungen der Experimente zwischen Handy und PC abgleichen, sobald das Google-Skript es kann.
+  const geraete = erstelleGeraeteabgleich({ frage: a => app.skript('_abgleich', a), geaendert: ids => { for (const { id, z } of laufend.values()) if (ids.has(id)) z.geaendert(); } });
+  beiSpeichern(geraete.bald);
+  const holen = () => { if (an.size && !document.hidden) geraete.jetzt(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) geraete.sofortSenden(); else holen(); });
+  zeichneKacheln(); zeichneKarten(); ausAdresse(); holen();
   return {
     geaendert() { for (const { z } of laufend.values()) z.geaendert(); },
     offen: () => !!offen
