@@ -148,8 +148,17 @@ export async function starteRadio({ toast, imBlick }) {
     if (liste.length) return starteListe(liste);
     leer();
   }
+  /** Sagt bei leerem oder fehlendem Vorrat, was als Nächstes zu tun ist. */
+  function vorratText(verfuegbar = 0) {
+    const { vorrat } = daten(), fuellt = fuelltGerade();
+    if (!vorrat?.length) return 'Der Vorrat ist noch nicht eingerichtet. Im Hörkatalog fehlt der Reiter „Vorrat“, vorher kann das Radio nichts spielen.';
+    if (verfuegbar) return `Noch ${verfuegbar} ${verfuegbar === 1 ? 'Song' : 'Songs'} im Vorrat.` + (fuellt ? ' Claude sucht gerade neue.' : verfuegbar < WENIG ? ' Das wird knapp.' : '');
+    const leerText = vorrat.length > 1 ? 'Im Vorrat ist kein passender Song mehr.' : 'Der Vorrat ist noch leer.';
+    if (fuellt) return leerText + ' Claude sucht gerade neue Songs, das dauert etwa 5 bis 12 Minuten.';
+    return leerText + (abgleich.stand.auffuellen?.geht ? ' Tippe auf „Vorrat auffüllen“, dann sucht Claude neue Songs. Das dauert etwa 5 bis 12 Minuten.' : ' Zum Auffüllen fehlt noch der Startschlüssel im Google-Skript.');
+  }
   function leer() {
-    meldung = daten().vorrat?.length > 1 ? 'Im Vorrat ist gerade kein passender Song mehr. Tippe auf „Vorrat auffüllen“.' : 'Der Vorrat ist noch leer.';
+    meldung = vorratText();
     if (jetzt?.spielt) { jetzt.spielt = false; const text = meldung; befehl(spotify.pause); meldung = text; }
     zeichne();
   }
@@ -316,8 +325,7 @@ export async function starteRadio({ toast, imBlick }) {
   function zeichneListen() {
     if (!bereit()) return;
     const { verfuegbar } = plan(null, 0), angelegt = !!daten().vorrat?.length, fuellt = fuelltGerade();
-    $('radioVorrat').textContent = !angelegt ? 'Der Vorrat ist noch nicht eingerichtet.'
-      : `Noch ${verfuegbar} ${verfuegbar === 1 ? 'Song' : 'Songs'} im Vorrat.` + (fuellt ? ' Claude sucht gerade neue.' : verfuegbar < WENIG ? ' Das wird knapp.' : '');
+    $('radioVorrat').textContent = vorratText(verfuegbar);
     $('radioVorrat').classList.toggle('knapp', angelegt && verfuegbar < WENIG && !fuellt);
     $('radioFuellen').hidden = !angelegt || !abgleich.stand.auffuellen?.geht;
     $('radioFuellen').disabled = fuellt;
