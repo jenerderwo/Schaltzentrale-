@@ -2,7 +2,7 @@
 import { berechne, eigenschaften, norm, tagNr, zeilen } from '../../logik/gewichte.js';
 
 const alsTag = nr => new Date(nr * 864e5).toISOString().slice(0, 10);
-const istLike = s => /like/i.test(s.Reaktion), istWeg = s => /entfernt/i.test(s.Reaktion), ausgewichen = s => /übersprungen/i.test(s.Reaktion);
+const istLike = s => /\blike/i.test(s.Reaktion), istWeg = s => /entfernt/i.test(s.Reaktion), ausgewichen = s => /übersprungen/i.test(s.Reaktion);
 const imZeitraum = (songs, heute, tage) => zeilen(songs).filter(s => { const a = tagNr(heute) - (tagNr(s.Datum) ?? -Infinity); return a >= 0 && a < tage; });
 
 /** Kurzer Überblick über die letzten `tage` Tage */

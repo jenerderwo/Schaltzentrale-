@@ -1,0 +1,12 @@
+.wahl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wahl [aria-pressed=true]{background:var(--claywash);border-color:var(--clay);color:var(--clay)}
+.packen .gross{margin:18px 0 6px;font-size:28px}
+.list li{padding:0}
+.list label{display:flex;align-items:center;gap:14px;min-height:56px;margin:0;color:var(--ink);cursor:pointer}
+.list input{flex:none;width:26px;height:26px;min-height:26px}
+.list b{font-size:18px}
+.list .sub{display:block;font-weight:400}
+.da b{color:var(--soft);text-decoration:line-through}
+textarea{resize:vertical;line-height:1.6}
+.vorschlaege .btn{font-size:14px;min-height:44px}
+[data-tun=kopieren]{margin-top:8px}

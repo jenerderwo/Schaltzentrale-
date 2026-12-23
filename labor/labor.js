@@ -83,6 +83,7 @@ export function starteLabor(app) {
     offen = ''; beende('seite');
     $('laborSeite').replaceChildren();
     $('labor').hidden = true; $('track').inert = $('tabs').inert = false;
+    auffrischen(); // auf der Seite Geändertes gleich auf der Karte zeigen
     app.beiWechsel?.();
   }
   app.schliessen = () => { if (offen) history.back(); };
@@ -123,9 +124,17 @@ export function starteLabor(app) {
       knopf.dataset.labor = x.id;
       huelle.append(knopf, innen); $('laborKarten').append(huelle);
       // Nicht aufeinander warten: Eine Karte, die hängt, hält die übrigen nicht auf. Kaputte fallen weg.
-      starte(x.id, 'karte', innen).then(gut => { if (!gut) huelle.remove(); });
+      starte(x.id, 'karte', innen).then(gut => { if (gut) zeigeVolleKarten(); else huelle.remove(); });
     }
   }
+  /** Karten, die gerade nichts zu sagen haben, nehmen auf „Heute“ keinen Platz weg. */
+  function zeigeVolleKarten() {
+    for (const k of document.querySelectorAll('.laborKarte')) {
+      const inhalt = k.lastChild.shadowRoot?.querySelector('.inhalt');
+      k.hidden = !!inhalt && !inhalt.textContent.trim() && !inhalt.querySelector('svg,canvas,img');
+    }
+  }
+  function auffrischen() { for (const { z } of laufend.values()) z.geaendert(); zeigeVolleKarten(); }
   document.addEventListener('click', e => { const id = e.target.closest('[data-labor]')?.dataset.labor; if (id && zu(id)) oeffne(id); });
   $('laborKnopf').onclick = () => { zeichneListe(); zeigeVoll('liste'); };
   $('laborListe').addEventListener('change', e => {
@@ -148,13 +157,13 @@ export function starteLabor(app) {
     else if (zu(id)) app.melde(`Dafür bitte erst „${zu(id).name}“ im Labor einschalten.`);
   }
   // Notizen und Einstellungen der Experimente zwischen Handy und PC abgleichen, sobald das Google-Skript es kann.
-  const geraete = erstelleGeraeteabgleich({ frage: a => app.skript('_abgleich', a), geaendert: ids => { for (const { id, z } of laufend.values()) if (ids.has(id)) z.geaendert(); } });
+  const geraete = erstelleGeraeteabgleich({ frage: a => app.skript('_abgleich', a), geaendert: ids => { for (const { id, z } of laufend.values()) if (ids.has(id)) z.geaendert(); zeigeVolleKarten(); } });
   beiSpeichern(geraete.bald);
   const holen = () => { if (an.size && !document.hidden) geraete.jetzt(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) geraete.sofortSenden(); else holen(); });
   zeichneKacheln(); zeichneKarten(); ausAdresse(); holen();
   return {
-    geaendert() { for (const { z } of laufend.values()) z.geaendert(); },
+    geaendert: auffrischen,
     offen: () => !!offen
   };
 }

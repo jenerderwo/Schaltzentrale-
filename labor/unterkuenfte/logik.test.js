@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { alsText, jeNacht, karte, naechte, pruefe, suche } from './logik.js';
+const U = (name, m) => ({ name, ort: '', link: '', von: '', bis: '', preis: null, wieder: 'ja', gut: '', schlecht: '', ...m });
+test('Nächte und Preis je Nacht', () => {
+  const u = U('a', { von: '2026-08-03', bis: '2026-08-08', preis: 402 });
+  assert.deepEqual([naechte(u), jeNacht(u)], [5, 80]);
+  assert.deepEqual([naechte(U('a')), jeNacht(U('a', { preis: 10 })), jeNacht(U('a', { von: '2026-01-01', bis: '2026-01-01', preis: 5 }))], [0, null, null]);
+});
+test('Suche: alle Wörter, „nein“ unten, Neuestes zuerst', () => {
+  const l = [U('Alt', { von: '2020-01-01', gut: 'ruhig, Sauna' }), U('Nie', { wieder: 'nein', von: '2026-01-01' }), U('Neu', { von: '2025-01-01', ort: 'Seeland' })];
+  assert.deepEqual(suche(l).map(u => u.name), ['Neu', 'Alt', 'Nie']);
+  assert.deepEqual(suche(l, 'SAUNA ruhig').map(u => u.name), ['Alt']);
+  assert.deepEqual(suche(l, 'sauna seeland'), []);
+});
+test('Eingaben prüfen', () => {
+  const f = { name: ' Hütte ', ort: '', link: '', von: '', bis: '', preis: '', wieder: '', gut: '', schlecht: '' };
+  assert.deepEqual(pruefe(f).u, U('Hütte', { wieder: 'vielleicht' }));
+  assert.match(pruefe({ ...f, name: ' ' }).fehler, /heißt/);
+  assert.match(pruefe({ ...f, link: 'javascript:alert(1)' }).fehler, /https/);
+  assert.match(pruefe({ ...f, preis: 'viel' }).fehler, /Zahl/);
+  assert.match(pruefe({ ...f, von: '2026-02-02', bis: '2026-02-01' }).fehler, /Abreise/);
+  assert.equal(pruefe({ ...f, preis: '320,50 €' }).u.preis, 320.5);
+});
+test('Karte und Text', () => {
+  assert.equal(karte(U('Hütte & See', { ort: 'Dorf' })), 'https://www.google.com/maps/search/?api=1&query=H%C3%BCtte%20%26%20See%2C%20Dorf');
+  assert.equal(alsText(U('Hütte', { gut: 'ruhig' })), 'Hütte\nGut: ruhig');
+});

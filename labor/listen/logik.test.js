@@ -39,11 +39,11 @@ test('schon auf der Liste', () => {
   assert.ok(L.schonDa(l, { name: 'lampe rot' })); assert.ok(L.schonDa(l, { name: 'x', link: 'https://a.example' })); assert.equal(L.schonDa(l, { name: 'Lampe' }), null);
 });
 const TEXT = '- Fotos: https://drive.example/f\n- Letzter Preis: 40 € VB\n- Online: 02.11.–30.11.2026 (Kleinanzeigen), dann abgelaufen\n- Anzeigentext:\n  Verkaufe Gerät.\n  Versand möglich.';
-test('Artikel: Davids Schreibweise lesen und unverändert zurückschreiben', () => {
+test('Artikel: die Schreibweise lesen und unverändert zurückschreiben', () => {
   const a = L.leseArtikel({ id: '1', inhalt: 'Effektgerät', text: 'eigene Zeile\n' + TEXT });
   assert.deepEqual([a.preis, a.vb, a.online, a.anzeige], [40, true, { von: '2026-11-02', bis: '2026-11-30', wo: 'Kleinanzeigen' }, 'Verkaufe Gerät.\nVersand möglich.']);
   const neu = L.schreibeArtikel(a).text;
-  assert.equal(neu, 'eigene Zeile\n' + TEXT.replace('02.11.–', '02.11.2026–'));
+  assert.equal(neu, 'eigene Zeile\n' + TEXT);
   assert.deepEqual(L.leseArtikel({ id: '1', inhalt: 'Effektgerät', text: neu }), a);
   assert.equal(L.leseArtikel({ inhalt: 'x', text: '- Online: 20.12.–10.01.2027' }).online.von, '2026-12-20');
   assert.deepEqual(L.schreibeArtikel(L.leseArtikel({ inhalt: 'nackt' })).text, '');
@@ -105,4 +105,18 @@ test('Geteiltes deuten', () => {
   assert.deepEqual(d('', '', 'javascript:alert(1)'), ['aufgabe', 'Ohne Titel', '', null]);
   assert.equal(L.deuteGeteiltes().name, 'Ohne Titel');
   assert.deepEqual(L.wunschAus({ titel: 'Lampe - eBay', link: 'https://www.ebay.de/itm/1' }), { liste: 'wunsch', inhalt: 'Lampe', text: '- Händler: https://www.ebay.de/itm/1' });
+});
+test('Preis ändern behält den Link aus dem Titel', () => {
+  const e = { id: '1', inhalt: '[Hobel](https://a.example/x)', text: '' }, r = L.mitPreis(e, 95);
+  assert.deepEqual(r, { inhalt: 'Hobel ~95 €', text: '- Händler: https://a.example/x' });
+  assert.deepEqual(L.mitPreis({ id: '1', ...r }, 90), { inhalt: 'Hobel ~90 €', text: r.text });
+  assert.equal(L.mitPreis({ ...e, text: 'Notiz' }, 95).text, '- Händler: https://a.example/x\nNotiz');
+});
+test('Verkaufen: Unlesbares und Zusätze überstehen das Sichern', () => {
+  const text = '- Online: noch nicht\n- Letzter Preis: 1 Kasten Bier\n- Mindestens: 30 € für Freunde', a = L.leseArtikel({ id: '1', inhalt: 'Hobel', text });
+  assert.deepEqual([a.preis, a.online, a.mindestens], [null, null, 30]);
+  assert.equal(L.schreibeArtikel(a).text, text);
+  const neu = L.schreibeArtikel({ ...a, preis: 40, mindestens: 25 }).text;
+  assert.equal(neu, '- Online: noch nicht\n- Letzter Preis: 1 Kasten Bier\n- Letzter Preis: 40 €\n- Mindestens: 25 €');
+  assert.equal(L.leseArtikel({ id: '1', inhalt: 'Hobel', text: neu }).preis, 40);
 });

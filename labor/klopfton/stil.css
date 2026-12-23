@@ -1,0 +1,16 @@
+.bildton{width:100%;height:auto;display:block;color:var(--soft)}
+.kurve{fill:var(--claywash);stroke:var(--clay);stroke-width:1.5;stroke-linejoin:round}
+.strich{stroke:var(--ink);stroke-width:1}
+.band{fill:var(--sagewash)}
+.ton{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:6px 8px;align-items:center;min-height:56px}
+.ton b{font-variant-numeric:tabular-nums}
+.ton .btn{min-height:44px;padding:0 12px;font-size:14px}
+.passt{display:block}
+.nimm{display:flex;gap:6px}
+.paar{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:end}
+.list li{padding:0}
+.kopf{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;min-height:52px;border:0;background:none;text-align:left;padding:8px 0}
+.kopf b,.kopf .sub{display:block}
+.innen{padding-bottom:14px}
+summary{cursor:pointer;color:var(--soft);font-weight:700;font-size:14px;min-height:44px;display:flex;align-items:center;gap:6px}
+summary::after{content:'▾'}

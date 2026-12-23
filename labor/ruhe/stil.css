@@ -1,0 +1,19 @@
+/* Deckt alles ab, auch Kopfzeile und Leiste der App */
+.alles{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.alles.dunkel{color-scheme:dark}
+.mitte{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px}
+.zeit{font-family:"Fraunces",Georgia,serif;font-weight:600;font-size:min(34vw,38vh);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.gestellt .zeit{color:var(--clay)}
+.fertig .zeit{color:var(--sage);font-size:min(24vw,34vh)}
+.was{font-size:clamp(20px,5vw,34px);font-weight:600;overflow-wrap:anywhere}
+.bahn{width:min(560px,86%);height:6px;border-radius:6px;background:var(--hair);overflow:hidden;margin:14px 0 6px}
+.bahn div{height:100%;background:var(--clay)}
+.fertig .bahn div{background:var(--sage)}
+.rest,.danach{font-size:clamp(17px,3.4vw,24px);color:var(--soft)}
+.leiste,.stellen,.notiz{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:min(560px,100%);margin:8px auto 0}
+.leiste .btn{flex:1 1 40%;color:var(--soft)}
+.stellen .btn{flex:1 1 28%}
+.stellen label{flex-basis:100%;display:flex;align-items:center;gap:10px;min-height:44px;margin:0}
+.notiz input{flex:1}
+@media(min-width:560px){.leiste .btn{flex:1}.stellen .btn{flex:1}}
+@media(max-height:480px){.zeit{font-size:36vh}.bahn{margin:6px 0 2px}.leiste .btn{flex:1}}

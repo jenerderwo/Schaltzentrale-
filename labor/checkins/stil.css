@@ -1,0 +1,21 @@
+.wahl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wahl.drei{grid-template-columns:repeat(3,1fr)}
+.wahl [aria-pressed=true]{background:var(--claywash);border-color:var(--clay);color:var(--clay)}
+.regler{display:grid;grid-template-columns:1fr auto;align-items:baseline;margin:14px 0 6px;color:var(--ink);font-size:16px}
+.regler output{font:600 24px/1 "Fraunces",Georgia,serif;font-variant-numeric:tabular-nums}
+.regler input{grid-column:1/-1;background:none;border:0;min-height:44px}
+.regler .sub{font-weight:400}
+.verlauf{margin-top:14px;touch-action:pan-y}
+.kopf{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.kopf .sub{text-align:right}
+.verlauf svg{display:block;width:100%;height:auto;max-height:150px;background:var(--wash);border-radius:10px;margin-top:4px;cursor:crosshair}
+.verlauf path{fill:none;stroke:var(--clay);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.verlauf circle{fill:var(--clay)}
+.verlauf .ende,.zeiger circle{stroke:var(--wash);stroke-width:2}
+.gitter{stroke:var(--hair);stroke-width:1}
+.zeiger line{stroke:var(--grey);stroke-width:1}
+.achse{display:flex;justify-content:space-between;margin-top:4px}
+.rahmen{overflow-x:auto}
+td,th{padding:8px 4px;text-align:right;font-size:14px}
+th:first-child{text-align:left}
+.regler .leer{opacity:.4;filter:grayscale(1)}

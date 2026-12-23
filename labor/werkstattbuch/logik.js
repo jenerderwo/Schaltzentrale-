@@ -45,7 +45,10 @@ const sauber = s => s.replace(/\s+/g, ' ').replace(/\s+([,:;.])/g, '$1').replace
 const gross = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** „bis Freitag“, „am 3.1.“, „heute“ herauslösen. Uhrzeiten allein zählen nicht: „10.46“ ist meist eine Saitenstärke. */
+const ZAHLWORT = { ein: 1, einem: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, acht: 8, zehn: 10 };
 function datumAus(text, heute) {
+  const spanne = /(?:^|\s)(?:bis\s+)?in\s+(\d{1,2}|ein|einem|einer|zwei|drei|vier|fünf|sechs|acht|zehn)\s+(tag|woche)(?:en|e|n)?(?=[\s,;.]|$)/i.exec(text);
+  if (spanne) return { rest: text.replace(spanne[0], ' '), frist: plusTage(heute, (ZAHLWORT[spanne[1].toLowerCase()] || +spanne[1]) * (/tag/i.test(spanne[2]) ? 1 : 7)) };
   const m = /(?:^|\s)(bis|am|zum|heute|morgen|übermorgen)(?=\s|$)/i.exec(text);
   if (!m) return { rest: text, frist: null };
   const ab = text.slice(m.index), r = parse(ab, alsDatum(heute));
@@ -54,6 +57,10 @@ function datumAus(text, heute) {
 }
 const NAME = /(?:^|\s)(?:von|für|kunde|kundin)\s+((?:(?:Frau|Herrn?|Familie)\s+)?[A-ZÄÖÜ][\wäöüß-]+(?:\s+[A-ZÄÖÜ][\wäöüß-]+)?)(?=[\s,:;.]|$)/;
 const KEIN_NAME = /^(Tele|Strat|Les|Gitarre|Bass|E-Gitarre|Akustik|Konzertgitarre|Westerngitarre|Hals|Steg|Sattel|Kopfplatte|Thomann|Amazon)/;
+
+const INSTRUMENT = /^((?:E-|Akustik|Konzert|Western|Bariton)?-?(?:Tele(?:caster)?|Strat(?:ocaster)?|Les Paul|SG|Gitarre|Bass|Precision|Jazz ?(?:bass|master)|Jaguar|Ukulele|Mandoline|Banjo|Geige|Cello|Lapsteel))(?=\s|$)/i;
+const NAMENSFORM = /^(?:(?:Frau|Herrn?|Familie)\s+)?[A-ZÄÖÜ][a-zäöüß-]+(?:\s+[A-ZÄÖÜ][a-zäöüß-]+)?$/;
+const istArbeit = wort => Object.values(ERKENNT).some(re => re.test(wort));
 
 /** „Tele von Kim Muster: neuer Sattel bis Freitag 80 €“ → Felder eines Auftrags */
 export function leseAuftrag(text, heute) {
@@ -68,13 +75,25 @@ export function leseAuftrag(text, heute) {
     kunde = n[1];
     instrument = sauber(s.slice(0, n.index));
     s = s.slice(n.index + n[0].length);
+    // „von Toni Sattel“ ohne weiteren Text: das letzte Wort ist die Arbeit, nicht der Nachname
+    const [vor, letztes] = [kunde.slice(0, kunde.lastIndexOf(' ')), kunde.slice(kunde.lastIndexOf(' ') + 1)];
+    if (!sauber(s) && kunde.includes(' ') && !/^(Frau|Herrn?|Familie)$/.test(vor) && !istArbeit(instrument) && istArbeit(letztes)) [kunde, s] = [vor, letztes];
   }
   let arbeit = sauber(s);
-  if (!kunde && arbeit.includes(':')) [instrument, arbeit] = [sauber(arbeit.slice(0, arbeit.indexOf(':'))), sauber(arbeit.slice(arbeit.indexOf(':') + 1))];
+  if (!kunde && arbeit.includes(':')) {
+    const vorn = sauber(arbeit.slice(0, arbeit.indexOf(':')));
+    arbeit = sauber(arbeit.slice(arbeit.indexOf(':') + 1));
+    if (!INSTRUMENT.test(vorn) && !KEIN_NAME.test(vorn) && !istArbeit(vorn) && NAMENSFORM.test(vorn)) kunde = vorn; else instrument = vorn;
+  }
+  const vorne = !instrument && INSTRUMENT.exec(arbeit);
+  if (kunde && vorne && arbeit.length > vorne[0].length) [instrument, arbeit] = [vorne[0], sauber(arbeit.slice(vorne[0].length))];
   if (!arbeit) [arbeit, instrument] = [instrument, ''];
   return { kunde, instrument: gross(instrument), arbeit: gross(arbeit), frist, preis: preis ? cent(preis[1]) : null, telefon: tel, mail };
 }
 export const schritteFuer = arbeit => Object.keys(ERKENNT).filter(k => ERKENNT[k].test(arbeit)).flatMap(k => SCHRITTE[k]);
+
+/** „6.90“ ist ein Preis, übliche Saitensätze wie „10.46“ sind keiner */
+const OHNE_EURO = /\s(?!(?:0?8\.38|0?9\.4[26]|10\.(?:46|52)|11\.(?:48|49|50|52|54)|12\.5[2346]|13\.56)\s)(\d+\.\d{2})(?=\s)/;
 
 /** „2x Poti 500k 4,90 bei Thomann für Kim“ → Artikel. Der Preis gilt je Stück. */
 export function leseArtikel(text, { haendler = [], auftraege = [] } = {}) {
@@ -82,7 +101,7 @@ export function leseArtikel(text, { haendler = [], auftraege = [] } = {}) {
   const nimm = re => { const m = re.exec(s); if (m) s = s.replace(m[0], ' '); return m; };
   const link = nimm(/https?:\/\/\S+/)?.[0] || '';
   const menge = +(nimm(/\s(\d{1,2})\s?(?:x|×|mal|stück|stk\.?)\s/i)?.[1] || 1) || 1;
-  const p = nimm(PREIS) || nimm(/\s(\d+,\d{2})(?=\s)/);
+  const p = nimm(PREIS) || nimm(/\s(\d+,\d{2})(?=\s)/) || nimm(OHNE_EURO);
   const h = haendler.find(x => new RegExp('(^|\\s)(bei |von )?' + x.name.replace(/[^\wäöüß]/gi, '.') + '(?=\\s|$)', 'i').test(s));
   if (h) s = s.replace(new RegExp('(^|\\s)(?:bei |von )?' + h.name.replace(/[^\wäöüß]/gi, '.') + '(?=\\s|$)', 'i'), ' ');
   let bezug = { art: 'selbst' };

@@ -1,0 +1,3 @@
+.titel{display:block;font-size:19px;overflow-wrap:anywhere}
+.zeile{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.zeile select{background:var(--bg)}

@@ -1,0 +1,12 @@
+.eintrag{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:56px;padding:4px 0;background:none;border:0;text-align:left;overflow-wrap:anywhere}
+.eintrag .sub{display:block}
+.list li{padding:4px 0}
+.marke{font-size:13px;font-weight:600;color:var(--soft)}
+.marke.ja{color:var(--clay)}
+.paar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wahl{margin:0;color:var(--ink)}
+.wahl input{position:absolute;opacity:0;width:1px;min-height:0;height:1px}
+.wahl span{display:grid;place-items:center;text-align:center;min-height:52px;padding:4px 6px;border:1px solid var(--hair);border-radius:12px;background:var(--wash);cursor:pointer}
+.wahl input:checked+span{background:var(--claywash);border-color:var(--clay);color:var(--clay)}
+.wahl input:focus-visible+span{outline:2px solid var(--clay);outline-offset:2px}

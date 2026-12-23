@@ -36,9 +36,20 @@ test('Der jüngere Stand gewinnt, egal wer zuerst abgleicht', async () => {
   assert.deepEqual([a.als(s => s.lies('x')), b.als(s => s.lies('x'))], ['neu', 'neu']);
 });
 test('Zu viel auf einmal geht nicht verloren, sondern bleibt auf dem Gerät', async () => {
-  const { geraet, ablage } = welt(), a = geraet();
-  a.als(s => { for (let i = 0; i < 7; i++) s.schreib('g' + i, 'x'.repeat(50000)); });
+  const { geraet, ablage } = welt(), a = geraet(), b = geraet();
+  a.als(s => { for (let i = 0; i < 9; i++) s.schreib(`g${i}x`, 'x'.repeat(50000)); });
   await a.ab();
-  assert.ok(Object.values(ablage.m).join('').length < 305000);
-  assert.equal(a.als(s => s.lies('g6').length), 50000);
+  const belegt = () => Object.values(ablage.m).join('').length;
+  assert.ok(belegt() <= 400000 && belegt() >= 350000);
+  assert.equal(a.als(s => s.lies('g8x').length), 50000);
+  // Fast voll: Einen vorhandenen Eintrag gleicher Größe zu ändern, muss trotzdem gehen.
+  await pause(); a.als(s => s.schreib('g0x', 'y'.repeat(50000)));
+  await a.ab(); await b.ab();
+  assert.equal(b.als(s => s.lies('g0x')?.[0]), 'y');
+});
+test('Umlaute zählen doppelt: Googles Grenze von 500 kB wird nie erreicht', async () => {
+  const { geraet, ablage } = welt(), a = geraet();
+  a.als(s => { for (let i = 0; i < 9; i++) s.schreib(`g${i}x`, 'ä'.repeat(49000)); });
+  await a.ab();
+  assert.ok(new TextEncoder().encode(Object.entries(ablage.m).flat().join('')).length < 420000);
 });

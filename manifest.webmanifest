@@ -1,10 +1,80 @@
 {
-  "id": "./", "name": "Schaltzentrale", "short_name": "Zentrale", "lang": "de",
-  "start_url": "./", "scope": "./", "display": "standalone",
-  "background_color": "#1B1A17", "theme_color": "#1B1A17",
+  "id": "./",
+  "name": "Schaltzentrale",
+  "short_name": "Zentrale",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1B1A17",
+  "theme_color": "#1B1A17",
   "icons": [
-    { "src": "bilder/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "bilder/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "bilder/icon-maske-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "bilder/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "bilder/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "bilder/icon-maske-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Aufgabe erfassen",
+      "url": "./?labor=erfassen",
+      "icons": [
+        {
+          "src": "bilder/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Einsprechen",
+      "url": "./?labor=erfassen&sprechen=1",
+      "icons": [
+        {
+          "src": "bilder/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Suche",
+      "url": "./?labor=suche",
+      "icons": [
+        {
+          "src": "bilder/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Ruhige Uhr",
+      "url": "./?labor=ruhe",
+      "icons": [
+        {
+          "src": "bilder/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "title": "titel",
+      "text": "text",
+      "url": "link"
+    }
+  }
 }

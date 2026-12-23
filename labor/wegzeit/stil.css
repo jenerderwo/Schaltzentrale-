@@ -6,3 +6,4 @@
 .zeile .btn{flex:none}
 .paar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 summary{min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--soft);cursor:pointer}
+:host{overflow-wrap:anywhere}

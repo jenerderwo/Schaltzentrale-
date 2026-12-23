@@ -9,6 +9,26 @@ const FEHLER = {
   neu: 'Deine Listen erscheinen, sobald das Google-Skript auf dem neuen Stand ist.'
 };
 
+let nachlauf;
+const warteliste = w => w.speicher.lies('_warten', []);
+/** Schickt alles, dessen Frist um ist. Was nicht ankommt, bleibt gemerkt. → Antwort des Skripts, bei „weg“ mit dem betroffenen Eintrag */
+async function sende(w) {
+  const s = w.speicher, senden = warteliste(w).filter(b => b.ab <= Date.now());
+  const r = await w.skript({ befehle: senden });
+  if (r?.fehler) return r;
+  if (!r?.eintraege) throw new Error('alt');
+  const fertig = senden.filter(b => r.ergebnisse?.[b.uuid]);
+  s.schreib('_warten', warteliste(w).filter(b => !fertig.some(f => f.uuid === b.uuid)));
+  s.schreib('_stand', { eintraege: r.eintraege, um: Date.now() });
+  return { weg: fertig.find(b => r.ergebnisse[b.uuid] === 'weg') };
+}
+/** Ohne offene Seite: erst senden, wenn „Rückgängig“ nicht mehr angeboten wird. */
+function spaeter(w, danach) {
+  clearTimeout(nachlauf);
+  const l = warteliste(w);
+  if (l.length) nachlauf = setTimeout(async () => { try { if (warteliste(w).length) await sende(w); } catch { /* beim nächsten Öffnen */ } danach?.(); }, Math.max(0, Math.max(...l.map(b => b.ab)) - Date.now()) + 50);
+}
+
 export default {
   id: 'listen',
   name: 'Listen',
@@ -27,7 +47,7 @@ export default {
       <p class="meldung" id="meldung" role="status" hidden></p><div id="inhalt"></div>`;
 
     // ---------- Stand und Abgleich ----------
-    const warten = () => s.lies('_warten', []);
+    const warten = () => warteliste(w);
     const eintraege = () => L.mitWartenden(s.lies('_stand')?.eintraege || [], warten(), heute());
     const wuensche = () => eintraege().filter(e => e.liste === 'wunsch' && !L.istBeispiel(e)).map(L.leseWunsch);
     const artikel = () => eintraege().filter(e => e.liste === 'verkauf' && !L.istBeispiel(e)).map(L.leseArtikel);
@@ -38,13 +58,8 @@ export default {
       try {
         do {
           nochmal = false;
-          const senden = warten().filter(b => b.ab <= Date.now());
-          const r = await w.skript({ befehle: senden });
-          if (r?.fehler) { meldung = FEHLER[r.fehler] || FEHLER.netz; return; }
-          if (!r?.eintraege) throw new Error('alt');
-          const fertig = senden.filter(b => r.ergebnisse?.[b.uuid]), weg = fertig.find(b => r.ergebnisse[b.uuid] === 'weg');
-          s.schreib('_warten', warten().filter(b => !fertig.some(f => f.uuid === b.uuid)));
-          s.schreib('_stand', { eintraege: r.eintraege, um: Date.now() });
+          const { weg, ...r } = await sende(w);
+          if (r.fehler) { meldung = FEHLER[r.fehler] || FEHLER.netz; return; }
           meldung = weg ? `„${weg.inhalt || 'Ein Eintrag'}“ wurde inzwischen in Todoist geändert. Deine Änderung ist nicht übernommen.` : '';
           gut = true;
         } while (nochmal);
@@ -181,7 +196,7 @@ export default {
       artikel(f) { const t = f.text.value.trim(); if (!t) return; f.reset(); aendern({ art: 'neu', liste: 'verkauf', inhalt: t, text: '' }, `„${t}“ notiert`); },
       preis(f, id) {
         const p = L.leseBetrag(f.preis.value), e = eintraege().find(x => x.id === id); if (p === null) { w.melde('Bitte nur eine Zahl, zum Beispiel 45.'); return; }
-        f.preis.blur(); aendern({ art: 'aendern', id, inhalt: L.schreibeWunsch({ name: L.leseWunsch(e).name, preis: p }).inhalt, text: e.text, vorher: alsText(e) }, `Preis jetzt ${L.euro(p)}`);
+        f.preis.blur(); aendern({ art: 'aendern', id, ...L.mitPreis(e, p), vorher: alsText(e) }, `Preis jetzt ${L.euro(p)}`);
       },
       verkauft(f, id) {
         const a = artikel().find(x => x.id === id), p = L.leseBetrag(f.preis.value); if (p === null) { w.melde('Für wie viel? Bitte nur eine Zahl.'); return; }
@@ -201,8 +216,20 @@ export default {
     }
     flaeche.addEventListener('submit', e => { e.preventDefault(); FORM[e.target.dataset.form](e.target, e.target.closest('[data-id]')?.dataset.id || e.target.closest('li')?.querySelector('[data-auf]')?.dataset.auf); });
 
+    clearTimeout(nachlauf);
     zeichne(); hole(); planen();
-    return () => { clearTimeout(uhr); s.schreib('_warten', warten().map(b => ({ ...b, ab: 0 }))); if (warten().length) hole(); };
+    return () => { clearTimeout(uhr); spaeter(w); };
+  },
+
+  karte(flaeche, w) {
+    const zeichne = () => {
+      const heute = w.daten().heute, alle = L.mitWartenden(w.speicher.lies('_stand')?.eintraege || [], warteliste(w), heute).filter(e => e.liste === 'verkauf' && !L.istBeispiel(e)).map(L.leseArtikel);
+      const n = warteliste(w).length, ab = alle.map(a => [a, L.verlaengerbar(a, heute)]).filter(([, r]) => r !== null).sort((a, b) => a[1] - b[1])[0];
+      flaeche.innerHTML = n ? `<b>Listen</b><div class="sub">${n === 1 ? 'Eine Änderung ist' : n + ' Änderungen sind'} noch nicht in Todoist.</div>`
+        : ab ? `<b>Anzeige verlängern</b><div class="sub">„${w.esc(ab[0].name)}“ läuft ${ab[1] < 1 ? 'heute' : ab[1] === 1 ? 'morgen' : `in ${ab[1]} Tagen`} ab</div>` : '<span class="sub">Listen: gerade nichts zu tun.</span>';
+    };
+    w.beiAenderung(zeichne);
+    zeichne(); spaeter(w, () => w.ende.aborted || zeichne()); // Rest von einem früheren Mal, falls die App zu früh beendet wurde
   },
 
   skriptBeispiel: beispielSkript()

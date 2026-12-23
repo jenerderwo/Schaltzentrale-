@@ -1,0 +1,7 @@
+.reihe{display:flex;gap:8px}.reihe .btn{flex:none}
+.eintrag{display:grid;grid-template-columns:minmax(0,1fr);width:100%;min-height:52px;padding:4px 0;background:none;border:0;text-align:left;overflow-wrap:anywhere}
+.list li{padding:4px 0}
+.eintrag span{color:var(--soft)}
+.eintrag .ort{color:var(--ink)}
+.eintrag .verliehen,.eintrag .geliehen{color:var(--clay)}
+#deutung{min-height:32px}

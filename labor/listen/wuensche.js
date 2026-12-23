@@ -17,6 +17,11 @@ export function leseWunsch(e) {
 export function schreibeWunsch({ name, preis, link, notiz }) {
   return { inhalt: name.trim().replace(/\s*~\s*[\d.,\s]+€?\s*$/, '') + (preis === null || preis === undefined ? '' : ' ~' + euro(preis)), text: [link ? '- Händler: ' + link : '', notiz ? '- Details: ' + notiz.trim() : ''].filter(Boolean).join('\n') };
 }
+/** Neuer Preis für einen Eintrag, sonst bleibt alles. Ein Link im Titel („Teilen“ nach Todoist) wandert in die Beschreibung. */
+export function mitPreis(e, preis) {
+  const w = leseWunsch(e), fehlend = w.links.filter(l => !linksIn(e.text).includes(l));
+  return { inhalt: schreibeWunsch({ name: w.name, preis }).inhalt, text: [...fehlend.map(l => '- Händler: ' + l), e.text].filter(Boolean).join('\n') };
+}
 
 const STUFEN = [[25, 'bis 25 €'], [50, 'bis 50 €'], [100, 'bis 100 €'], [250, 'bis 250 €'], [Infinity, 'über 250 €']];
 /** Nach Preisstufen gruppiert, innerhalb der Stufe günstigste zuerst. Ohne Preis steht am Ende. */

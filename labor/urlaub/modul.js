@@ -1,7 +1,7 @@
 // Urlaub: Countdown und gemeinsame Packliste. Quelle ist ein Google-Dokument, das auch andere bearbeiten.
 import { absaetzeAus, alsText, amWeg, deute, fehltVielleicht, fuerNaechste, leseZeitraum, mitWartenden, offen, reisestand, schonDrauf, tageBis, VOR_DER_TUER, ziel } from './logik.js';
 
-const FRIST = 5000, NEU_LADEN = 45000;
+const FRIST = 5000, NEU_LADEN = 45000, NACHLAUF = 60; // Tage, die eine Reise im Dokument nach ihrem Ende als vorbei gilt
 const wannKurz = (d, heute) => ['heute', 'morgen'][tageBis(heute, d)] || d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
 const datum = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
 
@@ -11,8 +11,28 @@ function lade(w) {
   const warten = s.lies('_warten', []).filter(b => b.doc === doc?.id);
   const g = deute(doc?.absaetze), listen = mitWartenden(g, warten).listen;
   const heute = w.daten().heute;
-  const zeit = (doc && s.lies('zeit:' + doc.id)) || g.kopf.map(k => leseZeitraum(k, heute)).find(Boolean) || null;
+  const zeit = (doc && s.lies('zeit:' + doc.id)) || g.kopf.map(k => leseZeitraum(k, heute, NACHLAUF)).find(Boolean) || null;
   return { doc, warten, g, listen, heute, zeit, reise: reisestand(zeit, heute) };
+}
+
+let nachlauf;
+/** Schickt alles, dessen Frist um ist, auch ohne offene Seite. nur: welche Änderungen. Was nicht ankommt, bleibt gemerkt. */
+async function reicheNach(w, nur = () => true) {
+  const s = w.speicher, faellig = s.lies('_warten', []).filter(b => b.ab <= Date.now() && nur(b));
+  for (const id of new Set(faellig.map(b => b.doc))) {
+    try {
+      const r = await w.skript({ art: 'lesen', id, befehle: faellig.filter(b => b.doc === id) });
+      if (!r?.absaetze) continue;
+      s.schreib('_warten', s.lies('_warten', []).filter(b => !r.ergebnisse?.[b.uuid]));
+      if (s.lies('_stand')?.id === id) s.schreib('_stand', { id: r.id, titel: r.titel, url: r.url, absaetze: r.absaetze, um: Date.now() });
+    } catch { /* beim nächsten Öffnen */ }
+  }
+}
+/** Nach dem Schließen: erst senden, wenn „Rückgängig“ nicht mehr angeboten wird. */
+function spaeter(w, nur) {
+  clearTimeout(nachlauf);
+  const l = w.speicher.lies('_warten', []);
+  if (l.length) nachlauf = setTimeout(() => reicheNach(w, nur), Math.max(0, Math.max(...l.map(b => b.ab)) - Date.now()) + 50);
 }
 
 export default {
@@ -104,7 +124,7 @@ export default {
     const RAHMEN = {
       leer: () => '<p class="note">Noch keine Packliste gefunden. Sie ist ein Google-Dokument mit „Packliste“ im Titel. Darin beginnt jede Liste mit einem Namen und Doppelpunkt, zum Beispiel „Alex:“, darunter steht in jeder Zeile ein Ding.</p>',
       dokumente: () => `<h2>Welche Packliste?</h2><ul class="list">${dokumente.map(d => `<li><button type="button" class="ding" data-doc="${w.esc(d.id)}"><span>${w.esc(d.titel)}</span></button></li>`).join('') || '<li>Keine gefunden.</li>'}</ul>`,
-      zeit: z => `<form id="zeitForm" autocomplete="off"><label for="zeitIn">Von wann bis wann?</label><input id="zeitIn" placeholder="z. B. 28.12. bis 2.1." value="${z.zeit ? datum(z.zeit.von) + ' bis ' + datum(z.zeit.bis) : ''}"><div class="knoepfe"><button class="btn">Merken</button><button type="button" class="btn leise" data-a="zurueck">Abbrechen</button></div></form>`
+      zeit: z => `<form id="zeitForm" autocomplete="off"><label for="zeitIn">Von wann bis wann?</label><input id="zeitIn" placeholder="z. B. 30.12. bis 5.1." value="${z.zeit ? datum(z.zeit.von) + ' bis ' + datum(z.zeit.bis) : ''}"><div class="knoepfe"><button class="btn">Merken</button><button type="button" class="btn leise" data-a="zurueck">Abbrechen</button></div></form>`
     };
     function zeichne() {
       const z = lade(w);
@@ -147,7 +167,7 @@ export default {
       const d = b.dataset;
       if (d.a) return AKTION[d.a]();
       if (d.liste !== undefined) { liste = d.liste; s.schreib('_liste', liste); return zeichne(); }
-      if (d.doc) { s.schreib('gewaehlt', d.doc); s.schreib('_stand', { ...dokumente.find(x => x.id === d.doc), absaetze: [] }); ansicht = 'liste'; meldung = ''; hole(d.doc); return zeichne(); }
+      if (d.doc) { s.schreib('gewaehlt', d.doc); s.schreib('_stand', { ...dokumente.find(x => x.id === d.doc), absaetze: [] }); ansicht = 'liste'; meldung = ''; hole(d.doc); spaeter(w, b => b.doc !== d.doc); return zeichne(); }
       if (d.tuer) { const k = 'tuer:' + lade(w).doc.id, t = s.lies(k, []); s.schreib(k, t.includes(d.tuer) ? t.filter(x => x !== d.tuer) : [...t, d.tuer]); return zeichne(); }
       if (d.nein) { s.schreib('nicht', [...s.lies('nicht', []), d.nein]); return zeichne(); }
       if (d.vor) return dazu(d.vor);
@@ -170,7 +190,7 @@ export default {
       if (e.target.id === 'neuForm') { const t = $('#neu').value; $('#neu').value = ''; dazu(t); }
       if (e.target.id === 'zeitForm') {
         const z = lade(w), r = leseZeitraum($('#zeitIn').value, z.heute);
-        if (!r) { meldung = 'Das habe ich nicht verstanden. Schreib es zum Beispiel so: 28.12. bis 2.1.'; $('#meldung').textContent = meldung; $('#meldung').hidden = false; return; }
+        if (!r) { meldung = 'Das habe ich nicht verstanden. Schreib es zum Beispiel so: 30.12. bis 5.1.'; $('#meldung').textContent = meldung; $('#meldung').hidden = false; return; }
         s.schreib('zeit:' + z.doc.id, r); ansicht = 'liste'; meldung = ''; zeichne();
       }
       if (e.target.id === 'neueReise') {
@@ -179,22 +199,18 @@ export default {
         try {
           const r = await w.skript({ art: 'anlegen', titel: `Packliste ${ort} ${jahr}`, absaetze: [...(wann ? [wann, ''] : []), ...absaetzeAus(auswahl)] });
           if (r.fehler) { w.melde(r.id ? 'Diese Packliste gibt es schon.' : 'Das hat nicht geklappt.'); knopf.disabled = false; return; }
-          s.schreib('gewaehlt', r.id); s.schreib('_stand', { ...r, absaetze: [] });
+          s.schreib('gewaehlt', r.id); s.schreib('_stand', { ...r, absaetze: [] }); if (zeit) s.schreib('zeit:' + r.id, zeit);
           meldung = ''; ansicht = 'liste'; auswahl = null; w.melde('Angelegt. Teile es jetzt im Dokument mit deiner Begleitung.'); hole();
         } catch { w.melde('Keine Verbindung zum Google-Skript. Bitte später noch einmal.'); knopf.disabled = false; }
       }
     });
 
+    clearTimeout(nachlauf);
     zeichne(); hole(); planen();
     const takt = setInterval(() => { if (!document.hidden) hole(s.lies('_stand')?.id); }, NEU_LADEN);
     w.beiAenderung(() => { if (ansicht === 'liste') zeichne(); });
     return () => {
-      clearInterval(takt); clearTimeout(uhr);
-      // Beim Schließen nicht auf die Frist warten, sonst stünde die Änderung erst beim nächsten Öffnen im Dokument.
-      const id = s.lies('_stand')?.id, senden = s.lies('_warten', []).filter(b => b.doc === id);
-      if (senden.length) w.skript({ art: 'lesen', id, befehle: senden }).then(r => {
-        if (r?.absaetze) { s.schreib('_warten', s.lies('_warten', []).filter(b => !r.ergebnisse?.[b.uuid])); s.schreib('_stand', { id: r.id, titel: r.titel, url: r.url, absaetze: r.absaetze, um: Date.now() }); }
-      }).catch(() => {});
+      clearInterval(takt); clearTimeout(uhr); spaeter(w);
     };
   },
 
@@ -206,7 +222,7 @@ export default {
         : `<b>${w.esc(ziel(z.doc.titel))}</b> · ${z.reise.text}<div class="sub">${z.reise.phase === 'dort' ? 'Gute Zeit!' : weg ? `${wannKurz(weg.tag, z.heute)} mitnehmen: Liste „${w.esc(weg.liste)}“` : n ? `Noch ${n} ${n === 1 ? 'Ding' : 'Dinge'} einzupacken` : 'Alles eingepackt'}</div>`;
     };
     w.beiAenderung(zeichne);
-    zeichne();
+    zeichne(); spaeter(w); // Rest von einem früheren Mal, falls die App zu früh beendet wurde
   },
 
   // ---------- Vorschau ----------
@@ -215,7 +231,7 @@ export default {
 
 function beispielSkript() {
   const A = (text, durch = false) => ({ text, durch, titel: false, kasten: false });
-  const docs = { d1: { id: 'd1', titel: 'Packliste Seeland 2026', absaetze: [A('28.12. bis 2.1.'), A(''), A('Mia:'), A(''), A('2 Tassen'), A('Tee', true), A('Wolldecke'), A(''), A('Alex:'), A(''), A('Topf'), A('Gewürze'), A('Zahnbürste'), A('Gitarre', true), A('Karten zum Spielen'), A(''), A('Musterweg:'), A('Kocher'), A('Kühlbox'), A(''), A('Einkaufen:'), A(''), A('Hafermilch'), A('Nudeln')] }, d2: { id: 'd2', titel: 'Packliste Bergdorf 2026', absaetze: [A('Alex:'), A('Wanderschuhe', true)] } };
+  const docs = { d1: { id: 'd1', titel: 'Packliste Seeland 2026', absaetze: [A('30.12. bis 5.1.'), A(''), A('Mia:'), A(''), A('2 Taschenlampen'), A('Kompass', true), A('Luftmatratze'), A(''), A('Alex:'), A(''), A('Drachen'), A('Fernglas'), A('Zahnbürste'), A('Frisbee', true), A('Karten zum Spielen'), A(''), A('Musterweg:'), A('Angel'), A('Schlitten'), A(''), A('Einkaufen:'), A(''), A('Brot'), A('Äpfel')] }, d2: { id: 'd2', titel: 'Packliste Bergdorf 2026', absaetze: [A('Alex:'), A('Wanderschuhe', true)] } };
   return a => {
     if (a.art === 'dokumente') return { dokumente: Object.values(docs).map((d, i) => ({ id: d.id, titel: d.titel, geaendert: -i })) };
     if (a.art === 'anlegen') { docs.neu = { id: 'neu', titel: a.titel, absaetze: a.absaetze.map(t => A(t)) }; return { id: 'neu', titel: a.titel, url: 'https://docs.google.com/' }; }

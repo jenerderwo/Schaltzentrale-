@@ -35,7 +35,7 @@ function lade(docs, einstellungen = {}) {
   vm.runInContext(fs.readFileSync(new URL('./skript.gs', import.meta.url), 'utf8'), c);
   return { ruf: a => JSON.parse(JSON.stringify(c.labor_urlaub(a))), pruefen: () => c.labor_urlaub_pruefen(), angelegt };
 }
-const packliste = () => ({ p: { titel: 'Packliste Seeland', um: 5, teile: [absatz('Mia:'), absatz(''), absatz('Tee '), absatz('Topf', { durch: true }), absatz(''), { getType: () => 'T' }, absatz('Keller:'), absatz('✓ Seil'), absatz('Tee')] }, x: { titel: 'Tagebuch', um: 9, teile: [absatz('geheim')] } });
+const packliste = () => ({ p: { titel: 'Packliste Seeland', um: 5, teile: [absatz('Mia:'), absatz(''), absatz('Kompass '), absatz('Drachen', { durch: true }), absatz(''), { getType: () => 'T' }, absatz('Keller:'), absatz('✓ Seil'), absatz('Kompass')] }, x: { titel: 'Tagebuch', um: 9, teile: [absatz('geheim')] } });
 const text = d => d.teile.map(t => t.getText?.() ?? '#');
 
 test('liest Absätze mit Durchstreichung, Nummern stimmen trotz Tabelle', () => {
@@ -52,9 +52,9 @@ test('andere Dokumente bleiben zu', () => {
 test('abhaken trifft die richtige von zwei gleichen Zeilen, auch wenn sie verrutscht ist', () => {
   const d = packliste(), s = lade(d);
   d.p.teile.splice(1, 0, absatz('inzwischen neu'));
-  const r = s.ruf({ art: 'lesen', id: 'p', befehle: [{ uuid: 'u', art: 'haken', roh: 'Tee', nr: 8, an: true }] });
+  const r = s.ruf({ art: 'lesen', id: 'p', befehle: [{ uuid: 'u', art: 'haken', roh: 'Kompass', nr: 8, an: true }] });
   assert.deepEqual(r.ergebnisse, { u: 'ok' });
-  assert.deepEqual(r.absaetze.filter(a => a.durch).map(a => a.text), ['Topf', 'Tee']);
+  assert.deepEqual(r.absaetze.filter(a => a.durch).map(a => a.text), ['Drachen', 'Kompass']);
   assert.equal(r.absaetze[9].durch, true);
   assert.equal(r.absaetze[3].durch, false);
 });
@@ -65,14 +65,14 @@ test('geänderte Zeile wird nicht angefasst', () => {
 });
 test('wieder öffnen entfernt Durchstreichung und getippten Haken', () => {
   const d = packliste();
-  const r = lade(d).ruf({ art: 'lesen', id: 'p', befehle: [{ uuid: 'a', art: 'haken', roh: 'Topf', nr: 3, an: false }, { uuid: 'b', art: 'haken', roh: '✓ Seil', nr: 7, an: false }] });
+  const r = lade(d).ruf({ art: 'lesen', id: 'p', befehle: [{ uuid: 'a', art: 'haken', roh: 'Drachen', nr: 3, an: false }, { uuid: 'b', art: 'haken', roh: '✓ Seil', nr: 7, an: false }] });
   assert.deepEqual([r.absaetze[3].durch, r.absaetze[7].text], [false, 'Seil']);
 });
 test('neues Ding kommt ans Ende seiner Liste, ohne Durchstreichung, und nur einmal', () => {
   const d = packliste(), s = lade(d), b = { uuid: 'n', art: 'neu', titel: 'Mia:', nr: 0, text: 'Lampe' };
   s.ruf({ art: 'lesen', id: 'p', befehle: [b] });
   const r = s.ruf({ art: 'lesen', id: 'p', befehle: [b] });
-  assert.deepEqual(text(d.p), ['Mia:', '', 'Tee ', 'Topf', 'Lampe', '', '#', 'Keller:', '✓ Seil', 'Tee']);
+  assert.deepEqual(text(d.p), ['Mia:', '', 'Kompass ', 'Drachen', 'Lampe', '', '#', 'Keller:', '✓ Seil', 'Kompass']);
   assert.equal(r.absaetze[4].durch, false);
 });
 test('leere Liste und Liste aus Kästchen', () => {
@@ -84,11 +84,11 @@ test('leere Liste und Liste aus Kästchen', () => {
 });
 test('nächste Reise: neues Dokument, gleicher Titel nicht zweimal, nur mit Suchwort im Titel', () => {
   const s = lade(packliste());
-  assert.equal(s.ruf({ art: 'anlegen', titel: 'Packliste Neu 2027', absaetze: ['Mia:', 'Tee'] }).id, 'neu');
+  assert.equal(s.ruf({ art: 'anlegen', titel: 'Packliste Neu 2027', absaetze: ['Mia:', 'Kompass'] }).id, 'neu');
   assert.equal(s.ruf({ art: 'anlegen', titel: 'Packliste Neu 2027', absaetze: [] }).fehler, 'gibt es schon');
   assert.equal(s.ruf({ art: 'anlegen', titel: 'Irgendwas', absaetze: [] }).fehler, 'titel');
   assert.deepEqual(s.angelegt, ['Packliste Neu 2027']);
-  assert.deepEqual(s.ruf({ art: 'lesen', id: 'neu' }).absaetze.map(a => a.text), ['Mia:', 'Tee']);
+  assert.deepEqual(s.ruf({ art: 'lesen', id: 'neu' }).absaetze.map(a => a.text), ['Mia:', 'Kompass']);
 });
 test('pruefen liest nur; Lesen sichert das Dokument nicht', () => {
   const d = packliste(), s = lade(d);

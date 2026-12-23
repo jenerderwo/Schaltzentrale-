@@ -6,7 +6,7 @@
 //   - Online: 02.11.–30.11.2026 (Kleinanzeigen), dann abgelaufen      oder     - Online: seit 02.11.2026 (Kleinanzeigen)
 //   - Anzeigentext:
 //     Text bis zum Ende
-// Unbekannte Zeilen bleiben beim Schreiben erhalten.
+// Unbekannte und unlesbare Zeilen bleiben beim Schreiben erhalten, unveränderte Angaben behalten ihren Wortlaut.
 import { leseEuro, euro } from './geld.js';
 import { ausDeutsch, deutsch, plusTage, tageZwischen } from './tage.js';
 
@@ -15,6 +15,11 @@ export const VERLAENGERN_AB = 8;  // so viele Tage vor Ablauf ist Verlängern m�
 export const PREISPAUSE = 14;     // so lange bleibt ein Preis unangetastet
 export const VB_FAKTOR = 0.85;    // Annahme: „VB“ bringt im Schnitt 85 % des genannten Preises
 
+const LESE = {
+  'Letzter Preis': s => { const preis = leseEuro(s); return preis === null ? null : { preis, vb: /\bVB\b/.test(s) }; },
+  Mindestens: s => { const mindestens = leseEuro(s); return mindestens === null ? null : { mindestens }; },
+  Online: s => { const o = online(s); return o && { online: o }; }
+};
 const FELD = /^\s*-\s*(Fotos|Letzter Preis|Mindestens|Online|Anzeigentext):\s*(.*)$/;
 function online(s) {
   const wo = /\(([^)]+)\)/.exec(s)?.[1] || '';
@@ -29,30 +34,32 @@ function online(s) {
   return m ? { von: ausDeutsch(m[1]), bis: '', wo } : null;
 }
 export function leseArtikel(e) {
-  const a = { id: e.id, name: e.inhalt.trim(), fotos: '', preis: null, vb: false, mindestens: null, online: null, anzeige: '', rest: [], seit: e.seit || '', wartet: !!e.wartet };
+  const a = { id: e.id, name: e.inhalt.trim(), fotos: '', preis: null, vb: false, mindestens: null, online: null, anzeige: '', rest: [], wortlaut: {}, seit: e.seit || '', wartet: !!e.wartet };
   const zeilen = String(e.text || '').split('\n');
   for (let i = 0; i < zeilen.length; i++) {
     const m = FELD.exec(zeilen[i]);
     if (!m) { if (zeilen[i].trim()) a.rest.push(zeilen[i]); continue; }
     const [, feld, w] = m;
     if (feld === 'Fotos') a.fotos = w.trim();
-    if (feld === 'Letzter Preis') { a.preis = leseEuro(w); a.vb = /\bVB\b/.test(w); }
-    if (feld === 'Mindestens') a.mindestens = leseEuro(w);
-    if (feld === 'Online') a.online = online(w);
+    if (LESE[feld]) { const wert = LESE[feld](w); if (wert) { Object.assign(a, wert); a.wortlaut[feld] = w.trim(); } else a.rest.push(zeilen[i]); }
     if (feld === 'Anzeigentext') { a.anzeige = [w, ...zeilen.slice(i + 1).map(z => z.replace(/^ {2}/, ''))].join('\n').trim(); break; }
   }
   return a;
 }
 export function schreibeArtikel(a) {
   const o = a.online;
+  const zeile = (feld, neu) => {
+    const alt = a.wortlaut?.[feld], wert = alt && LESE[feld](alt);
+    return `- ${feld}: ` + (wert && Object.keys(wert).every(k => JSON.stringify(wert[k]) === JSON.stringify(a[k])) ? alt : neu);
+  };
   return {
     inhalt: a.name,
     text: [
       ...a.rest,
       a.fotos && '- Fotos: ' + a.fotos,
-      a.preis !== null && `- Letzter Preis: ${euro(a.preis)}${a.vb ? ' VB' : ''}`,
-      a.mindestens !== null && '- Mindestens: ' + euro(a.mindestens),
-      o && '- Online: ' + (o.bis ? `${deutsch(o.von)}–${deutsch(o.bis)}` : 'seit ' + deutsch(o.von)) + (o.wo ? ` (${o.wo})` : '') + (o.bis ? ', dann abgelaufen' : ''),
+      a.preis !== null && zeile('Letzter Preis', euro(a.preis) + (a.vb ? ' VB' : '')),
+      a.mindestens !== null && zeile('Mindestens', euro(a.mindestens)),
+      o && zeile('Online', (o.bis ? `${deutsch(o.von)}–${deutsch(o.bis)}` : 'seit ' + deutsch(o.von)) + (o.wo ? ` (${o.wo})` : '') + (o.bis ? ', dann abgelaufen' : '')),
       a.anzeige && '- Anzeigentext:\n' + a.anzeige.split('\n').map(z => '  ' + z).join('\n')
     ].filter(Boolean).join('\n')
   };

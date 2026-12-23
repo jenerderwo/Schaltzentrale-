@@ -163,7 +163,10 @@ export async function starteRadio({ toast, imBlick }) {
     zeichne();
   }
   /** Weiter oder Dislike: buchen, ab dem echten Stand neu rechnen, neue Liste starten. */
+  let letztesWeiter = 0; // Ein Doppeltipp soll nicht auch den Song danach überspringen, den noch niemand gehört hat.
   function weiter(dislike) {
+    if (Date.now() - letztesWeiter < 700) return;
+    letztesWeiter = Date.now();
     const lied = radioLied(jetzt.uri);
     if (!lied || !lauf.liste.some(l => l.uri === jetzt.uri)) {
       if (dislike && !lied) fremdeReaktion('Dislike', 'negativ');

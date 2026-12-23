@@ -442,19 +442,23 @@ function laborAntwort(id, anfrage) {
  * Eine Skripteigenschaft fasst nur 9 kB, deshalb liegen längere Texte in Stücken: LABOR:<Eintrag> und LABOR:<Eintrag>#1, #2 …
  */
 function laborSpeicherAbgleich(anfrage) {
-  const STUECK = 2800, HOECHSTENS = 300000; // Zeichen; ein Zeichen kann 3 Bytes brauchen
+  // Google erlaubt 9 kB je Wert (ein Zeichen kann 3 Bytes brauchen) und 500 kB insgesamt, auch für Wege und Tagesangaben.
+  const STUECK = 2800, HOECHSTENS = 400000;
   const ablage = PropertiesService.getScriptProperties(), sperre = LockService.getScriptLock(), zuViel = [];
   sperre.waitLock(20000);
   try {
     let alles = ablage.getProperties();
     const kopf = function (e) { return alles['LABOR:' + e] ? JSON.parse(alles['LABOR:' + e]) : null; };
-    let belegt = Object.keys(alles).reduce(function (n, k) { return n + (k.startsWith('LABOR:') ? alles[k].length : 0); }, 0);
+    let belegt = Object.keys(alles).reduce(function (n, k) { return n + (k.startsWith('LABOR:') ? k.length + bytes(alles[k]) : 0); }, 0);
     Object.keys(anfrage.neu || {}).forEach(function (e) {
       const n = anfrage.neu[e], alt = kopf(e);
       if (!/^[a-z0-9-]+:[\s\S]{1,200}$/.test(e) || (alt && alt.t >= n.t)) return;
       const text = n.w === null ? '' : String(n.w);
-      if (belegt + text.length > HOECHSTENS) { zuViel.push(e); return; }
-      belegt += text.length;
+      let vorher = 0;
+      for (let i = 1; alt && i <= alt.n; i++) vorher += bytes(alles['LABOR:' + e + '#' + i] || '');
+      const mehr = bytes(text) - vorher;
+      if (mehr > 0 && belegt + mehr > HOECHSTENS) { zuViel.push(e); return; }
+      belegt += mehr;
       const stuecke = {}, zahl = Math.ceil(text.length / STUECK);
       for (let i = 0; i < zahl; i++) stuecke['LABOR:' + e + '#' + (i + 1)] = text.slice(i * STUECK, (i + 1) * STUECK);
       stuecke['LABOR:' + e] = JSON.stringify({ t: n.t, n: zahl, weg: n.w === null });
@@ -478,6 +482,12 @@ function laborSpeicherAbgleich(anfrage) {
 }
 
 // ---------- Hilfen ----------
+/** Platzbedarf in UTF-8 */
+function bytes(text) {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); n += c < 128 ? 1 : c < 2048 ? 2 : 3; }
+  return n;
+}
 function abgelehnt(text) {
   return Object.assign(new Error(text), { abgelehnt: true });
 }
@@ -503,7 +513,17 @@ function pruefen() {
   console.log('Kalender: OK (' + termineLesen().length + ' Termine heute und morgen)');
   console.log('Todoist: OK (' + aufgabenLesen().aufgaben.length + ' Aufgaben sichtbar)');
   console.log('Hinweise: OK (' + hinweiseLesen().length + ' für heute)');
-  if (!EINSTELLUNGEN.hoerkatalog) return;
+  if (EINSTELLUNGEN.hoerkatalog) radioPruefen();
+  // Jedes Experiment prüft sich selbst. Fehlt einem etwas, stört das die anderen nicht.
+  Object.keys(globalThis).filter(function (n) { return /^labor_[a-z0-9_]+_pruefen$/.test(n); }).sort().forEach(function (n) {
+    try {
+      console.log(globalThis[n]());
+    } catch (err) {
+      console.log(n.slice(6, -8) + ': geht noch nicht (' + err.message + ')');
+    }
+  });
+}
+function radioPruefen() {
   const r = radioAbgleich([], 'lesen');
   console.log('Radio: OK (' + (r.songs.length - 1) + ' Songs im Hörkatalog, Reiter „Vorrat“ ' + (r.vorrat.length ? 'mit ' + (r.vorrat.length - 1) + ' Songs' : 'fehlt noch') + ', Vorrat auffüllen ' + (r.auffuellen.geht ? 'eingerichtet' : 'noch nicht eingerichtet') + ')');
 }

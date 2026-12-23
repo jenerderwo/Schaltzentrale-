@@ -51,8 +51,8 @@ const p2 = n => String(n).padStart(2, '0');
 const tagNr = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
 export const tageBis = (heute, d) => tagNr(d) - tagNr(heute);
 function datum(j, m, t) { const d = new Date(Date.UTC(j, m - 1, t)); return d.getUTCMonth() === m - 1 && d.getUTCDate() === t ? `${j}-${p2(m)}-${p2(t)}` : ''; }
-/** „28.12. bis 2.1.“, „28. bis 2. Januar“, „3.–10. August 2027“ → { von, bis } oder null. Ohne Jahr: der nächste passende Zeitraum, ein laufender zählt mit. */
-export function leseZeitraum(text, heute) {
+/** „30.12. bis 5.1.“, „30. bis 5. Januar“, „3.–10. August 2027“ → { von, bis } oder null. Ohne Jahr: der nächste passende Zeitraum, ein laufender zählt mit, ein vergangener noch nachlauf Tage lang. */
+export function leseZeitraum(text, heute, nachlauf = 0) {
   const mon = Object.fromEntries(MONATE.map((m, i) => [m, i + 1]));
   const t = String(text || '').toLowerCase().replace(new RegExp(`\\s*(${MONATE.join('|')})\\b\\.?`, 'g'), (_, m) => mon[m] + '.');
   const m = /(\d{1,2})\.\s*(?:(\d{1,2})\.)?\s*(\d{4})?\s*(?:-|–|—|bis(?: zum)?)\s*(\d{1,2})\.\s*(?:(\d{1,2})\.?)?\s*(\d{4})?/.exec(t);
@@ -63,7 +63,7 @@ export function leseZeitraum(text, heute) {
   if (!m1) m1 = t1 <= t2 ? m2 : (m2 + 10) % 12 + 1;
   const bau = j => ({ von: datum(j, m1, t1), bis: datum(j + (m2 < m1 ? 1 : 0), m2, t2) });
   let r = bau(j1 || (j2 ? j2 - (m2 < m1 ? 1 : 0) : +heute.slice(0, 4) - 1));
-  if (!j1 && !j2) for (let i = 0; i < 2 && r.bis < heute; i++) r = bau(+r.von.slice(0, 4) + 1);
+  if (!j1 && !j2) for (let i = 0; i < 2 && r.bis && tageBis(r.bis, heute) > nachlauf; i++) r = bau(+r.von.slice(0, 4) + 1);
   return r.von && r.bis && r.von <= r.bis ? r : null;
 }
 /** Ein Satz zum Stand der Reise; phase: 'offen' (kein Datum) | 'vorher' | 'morgen' | 'los' | 'dort' | 'vorbei' */

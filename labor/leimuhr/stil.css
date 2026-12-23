@@ -1,0 +1,12 @@
+.uhrkopf{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.schiene{height:8px;border-radius:8px;background:var(--hair);overflow:hidden;margin:10px 0}
+.schiene i{display:block;height:100%;background:var(--clay)}
+.leime{display:grid;gap:8px;margin:10px 0}
+.leime button{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border:1px solid var(--hair);background:var(--wash);border-radius:12px;min-height:52px;padding:6px 14px}
+.leime b,.leime .sub{display:block}
+.leime .los{color:var(--clay);font-weight:700;flex:none}
+.zeile{display:flex;gap:8px;align-items:end}
+.zeile label{flex:1;margin-top:0}
+.paar{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+summary{cursor:pointer;color:var(--soft);font-weight:700;font-size:14px;min-height:44px;display:flex;align-items:center;gap:6px}
+summary::after{content:'▾'}

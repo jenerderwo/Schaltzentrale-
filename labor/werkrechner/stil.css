@@ -1,0 +1,10 @@
+.wahl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:4px 0 16px}
+.wahl button{border:1px solid var(--hair);background:var(--wash);border-radius:12px;min-height:48px;font-weight:600;padding:4px 8px}
+.wahl [aria-pressed=true]{background:var(--claywash);border-color:var(--clay);color:var(--clay)}
+@media(min-width:700px){.wahl{grid-template-columns:repeat(4,1fr)}}
+.felder{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:end}
+.felder .lang{grid-column:1/-1}
+.ergebnis{margin-top:14px}
+.zeichnung{width:100%;height:auto;display:block;margin:10px 0;color:var(--soft)}
+.holz{fill:var(--bg);stroke:var(--grey);stroke-width:.25}
+.kerbe{stroke:var(--clay);stroke-linecap:round}

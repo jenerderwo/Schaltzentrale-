@@ -1,0 +1,11 @@
+.treffer{margin-top:10px}
+.list li{padding:0}
+.zeile{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 0}
+button.zeile,a.zeile{cursor:pointer}
+button.zeile:focus-visible,a.zeile:focus-visible{outline:2px solid var(--clay);outline-offset:2px;border-radius:8px}
+.zeile b{overflow-wrap:anywhere}
+.zeile .sub{display:block}
+.art{flex:none;font-size:13px;color:var(--soft)}
+a .art{color:var(--clay);font-weight:700}
+.knoepfe{margin:0 0 12px}
+.neu{margin-top:16px;text-align:left;justify-items:start;font-weight:500;padding:10px 14px}

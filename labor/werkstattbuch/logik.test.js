@@ -112,3 +112,19 @@ test('Sicherung geht hin und zurück, Unpassendes wird abgelehnt', () => {
   assert.deepEqual(l.ausSicherung(JSON.stringify(s)), s);
   for (const x of ['', 'null', '{}', '[]', '{"fassung":1}', JSON.stringify({ ...s, artikel: [{ id: 'a' }] })]) assert.equal(l.ausSicherung(x), null);
 });
+
+test('Auftrag: Name vor dem Doppelpunkt, Arbeit nach dem Namen, Spanne als Frist', () => {
+  const f = t => { const { kunde, instrument, arbeit, frist, preis } = l.leseAuftrag(t, H); return [kunde, instrument, arbeit, frist, preis]; };
+  assert.deepEqual(f('Kim: Tele einstellen 60€'), ['Kim', 'Tele', 'Einstellen', null, 6000]);
+  assert.deepEqual(f('Ukulele von Toni Sattel 45 € bis in zwei Wochen'), ['Toni', 'Ukulele', 'Sattel', l.plusTage(H, 14), 4500]);
+  assert.deepEqual(f('Tele von Kim Steg: neuer Sattel in 3 Tagen'), ['Kim Steg', 'Tele', 'Neuer Sattel', l.plusTage(H, 3), null]);
+  assert.deepEqual(f('Sattel für Frau Steg').slice(0, 3), ['Frau Steg', '', 'Sattel']);
+  assert.deepEqual(f('E-Gitarre: Buchse wackelt').slice(0, 3), ['', 'E-Gitarre', 'Buchse wackelt']);
+  assert.deepEqual(f('Bünde: abrichten').slice(0, 2), ['', 'Bünde']);
+});
+test('Artikel: Preis mit Punkt, aber kein Saitensatz', () => {
+  const f = t => { const { name, preis } = l.leseArtikel(t); return [name, preis]; };
+  assert.deepEqual(f('Buchse 6.90'), ['Buchse', 690]);
+  assert.deepEqual(f('Saiten 10.46'), ['Saiten 10.46', null]);
+  assert.deepEqual(f('Saiten 10.46 6.90'), ['Saiten 10.46', 690]);
+});

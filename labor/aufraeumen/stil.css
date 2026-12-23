@@ -1,0 +1,15 @@
+.stand{display:flex;align-items:center;gap:12px}
+.stand .sub{flex:none}
+.bahn{flex:1;height:4px;border-radius:4px;background:var(--hair);overflow:hidden}
+.bahn div{height:100%;background:var(--sage)}
+.aufgabe{padding:22px 18px;min-height:150px;display:flex;flex-direction:column;justify-content:center;margin:14px 0}
+.aufgabe .gross{font-size:28px;overflow-wrap:anywhere}
+.aufgabe p{margin:6px 0 0}
+.ziele{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ziele .btn{min-height:60px}
+.ziele .sub{display:block;font-weight:500}
+.zwei .btn{flex:1}
+form{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}
+form .sub{grid-column:1/-1;margin:0;min-height:20px}
+.ende{padding:18vh 0;text-align:center}
+.ende .knoepfe{justify-content:center}

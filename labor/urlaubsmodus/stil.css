@@ -1,0 +1,5 @@
+.paar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gross{font-size:27px}
+.list .sub{display:block}
+.list .knoepfe{margin:8px 0 2px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--soft)}
