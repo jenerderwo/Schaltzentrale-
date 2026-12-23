@@ -1,6 +1,6 @@
 // Hält die App-Dateien auf dem Gerät, damit sie sofort und ohne Netz startet.
 // Bei jeder Änderung an der App FASSUNG hochzählen. Daten laufen nicht hierüber.
-const FASSUNG = 'zentrale-22';
+const FASSUNG = 'zentrale-23';
 const DATEIEN = ['./', 'stil.css', 'app.js', 'dienst.js', 'radio.js', 'spotify.js', 'logik/radio.js', 'logik/gewichte.js', 'logik/parse.js', 'logik/aufgaben.js', 'logik/abgleich.js', 'logik/befehle.js', 'logik/wege.js', 'logik/tag.js', 'logik/qrcode.fremd.mjs', 'manifest.webmanifest', 'bilder/fraunces-600.woff2', 'bilder/icon-192.png'];
 // Experimente einzeln: Fehlt eine Datei, scheitert nicht die ganze App.
 const neu = d => new Request(d, { cache: 'reload' });

@@ -79,6 +79,8 @@ export function parse(input, heute = new Date()){
   if (!tz && (m = weg(new RegExp('\\s(?:am |zum )?' + TZ + '\\s','i')))) tz = teil(m[1]);
   if (!tz && (m = weg(/\s(?:am )?(abend|morgen früh)\s/i))) tz = teil(m[1].split(' ').pop());
   if (zeit && tz && ['abend','nachmittag','nacht'].includes(tz) && +zeit.slice(0,2) < 12) zeit = p2(+zeit.slice(0,2)+12) + zeit.slice(2);
+  // Uhrzeit ohne Tag, die heute schon vorbei ist: morgen, sonst wäre die Aufgabe sofort überfällig und erinnert nie.
+  if (zeit && !tz && !datum && !serie && zeit < p2(heute.getHours()) + ':' + p2(heute.getMinutes())) datum = plus(1);
   if (!zeit && tz) zeit = ZEITEN[tz];
   if ((zeit || tz) && !datum && !serie) datum = base;
   let titel = s.replace(/\s+/g,' ').trim().replace(/^(am|um|ab|und|,)\s+/i,'').replace(/\s+(am|um|ab|und|,)$/i,'');

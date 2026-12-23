@@ -53,10 +53,13 @@ const F = [
  ['Kurs 3.1.27 18.15', 'Kurs', '2027-01-03', '18:15'],
 ];
 let fail = 0;
+// [Eingabe, Datum, Uhrzeit] am Montag um 19:30
+const ABEND = [['8 Uhr Wecker stellen', '2026-12-15', '08:00'], ['20 Uhr Anruf', '2026-12-14', '20:00'], ['heute 8 Uhr Notiz', '2026-12-14', '08:00'], ['Abend Wäsche', '2026-12-14', '19:00'], ['Freitag 8 Uhr Arzt', '2026-12-18', '08:00']];
+for (const [ein, datum, zeit] of ABEND) { const r = parse(ein, new Date(2026, 11, 14, 19, 30)); if (r.datum !== datum || r.zeit !== zeit) { fail++; console.log('FEHLER abends', ein, JSON.stringify(r)); } }
 for (const [ein, titel, datum, zeit, bis = false, serie = null] of F) {
   const r = parse(ein, H);
   const ok = r.titel === titel && r.datum === datum && r.zeit === zeit && r.bis === bis && r.serie === serie;
   if (!ok) { fail++; console.log('FEHLER', JSON.stringify(ein), '→', JSON.stringify(r)); }
 }
-console.log(F.length - fail + ' von ' + F.length + ' Testfällen ok');
+console.log(F.length + ABEND.length - fail + ' von ' + (F.length + ABEND.length) + ' Testfällen ok');
 process.exit(fail ? 1 : 0);
