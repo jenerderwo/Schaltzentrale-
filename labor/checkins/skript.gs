@@ -10,7 +10,7 @@ function labor_checkins(anfrage) {
   const zone = buch.getSpreadsheetTimeZone();
   if (anfrage.art !== 'schreiben') return { zeilen: labor_checkins_zeilen(blatt, zone) };
   if (!/^\d{4}-\d\d-\d\d$/.test(anfrage.datum) || !['morgens', 'abends'].includes(anfrage.was)
-    || !/^(Schlaf|Stimmung|Energie|Belastung) \d{1,2}( · (Schlaf|Stimmung|Energie|Belastung) \d{1,2})*$/.test(anfrage.werte)) throw new Error('Der Check-in ist unvollständig.');
+    || !anfrage.werte.split(' · ').every(function (t) { return /^(Schlaf|Stimmung|Energie|Belastung) (10|[1-9](,\d)?)$/.test(t); })) throw new Error('Der Check-in ist unvollständig.');
   const sperre = LockService.getScriptLock();
   sperre.waitLock(20000);
   try {
@@ -24,11 +24,14 @@ function labor_checkins(anfrage) {
       ziel.setValues([[anfrage.datum, anfrage.was, anfrage.werte, zahlen.join('\n')]]);
     } else {
       // Vorhandener Check-in: nur die Zahlen ersetzen, alles Geschriebene bleibt stehen.
-      const ziel = blatt.getRange(da + 2, 3, 1, 2), alt = String(ziel.getValues()[0][1] || '').split('\n').filter(String);
+      const ziel = blatt.getRange(da + 2, 3, 1, 2), alt = String(ziel.getValues()[0][1] || '').split('\n');
+      if (alt.length === 1 && !alt[0]) alt.pop();
       zahlen.forEach(function (z) {
         const wort = z.split(':')[0] + ':', i = alt.findIndex(function (a) { return a.startsWith(wort); });
-        // Ein Stichwort in Klammern hinter der Zahl gehört David, es bleibt.
-        if (i >= 0) alt[i] = z + (/\(.*\)\s*$/.exec(alt[i]) ? ' ' + /\(.*\)\s*$/.exec(alt[i])[0].trim() : ''); else alt.unshift(z);
+        if (i < 0) { alt.unshift(z); return; }
+        // Nur die Zahl am Anfang ersetzen, alles dahinter hat David geschrieben.
+        const rest = alt[i].slice(wort.length).replace(/^\s*\d{1,2}([.,]\d)?(?!\d)/, '');
+        alt[i] = z + (rest === alt[i].slice(wort.length) && rest.trim() ? ', ' + rest.trim() : rest);
       });
       ziel.setValues([[labor_checkins_mischen(String(ziel.getValues()[0][0] || ''), anfrage.werte), alt.join('\n')]]);
     }

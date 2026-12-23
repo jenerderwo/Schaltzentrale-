@@ -10,3 +10,4 @@
 textarea{resize:vertical;line-height:1.6}
 .vorschlaege .btn{font-size:14px;min-height:44px}
 [data-tun=kopieren]{margin-top:8px}
+:host{overflow-wrap:anywhere}

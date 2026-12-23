@@ -6,10 +6,10 @@ export const PUFFER = 5;       // Minuten, die vor dem nächsten Termin frei ble
 const TAGESENDE = 22 * 60;
 // Grobe Schätzung nach Tätigkeit. Was David selbst einstellt, geht immer vor.
 const SCHAETZUNG = [
-  [/\b(anrufen|ruf|mail|e-mail|schreiben an|antworten|nachricht|überweisen|bestellen|buchen|reservieren|termin (?:machen|ausmachen)|kündigen|gießen|müll)\b/i, 15],
-  [/\b(einkaufen|kaufen|nachkaufen|abholen|wegbringen|post|paket)\b/i, 30],
-  [/\b(rechnung|ausdrucken|aufräumen|putzen|wäsche|korrigieren)\b/i, 30],
-  [/\b(bauen|schleifen|steuer|vorbereiten|reparieren|lackieren|planen|lernen|üben)\b/i, 60]
+  [/(?<!\p{L})(anrufen|ruf|mail|e-mail|schreiben an|antworten|nachricht|überweisen|bestellen|buchen|reservieren|termin (?:machen|ausmachen)|kündigen|gießen|müll)(?!\p{L})/iu, 15],
+  [/(?<!\p{L})(einkaufen|kaufen|nachkaufen|abholen|wegbringen|post|paket)(?!\p{L})/iu, 30],
+  [/(?<!\p{L})(rechnung|ausdrucken|aufräumen|putzen|wäsche|korrigieren)(?!\p{L})/iu, 30],
+  [/(?<!\p{L})(bauen|schleifen|steuer|vorbereiten|reparieren|lackieren|planen|lernen|üben)(?!\p{L})/iu, 60]
 ];
 /** Dauer in Minuten und ob sie geschätzt ist */
 export function dauerVon(aufgabe, eigene = {}) {

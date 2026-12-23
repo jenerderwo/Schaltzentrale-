@@ -18,3 +18,4 @@
 .mehr li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}
 .mehr li .btn{min-height:44px;font-size:14px;padding:0 12px}
 @media(max-width:480px){.mehr{padding-left:0}}
+:host{overflow-wrap:anywhere}

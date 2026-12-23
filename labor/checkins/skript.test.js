@@ -33,9 +33,14 @@ test('vorhandener Eintrag: Zahlen neu, Worte und fehlende Zahlen bleiben, keine 
   assert.equal(s.werte.length, 2);
   assert.deepEqual(s.werte[1].slice(2), ['Schlaf 8 · Stimmung 7 · Energie 4', 'Schlaf: 8 (kurz)\nStimmung: 7\nEnergie: 4\nWichtigstes heute: Leim']);
 });
+test('Freitext hinter der Zahl, Leerzeilen und halbe Werte bleiben', () => {
+  const s = lade([['2026-12-14', 'morgens', 'Schlaf 7 · Stimmung 6,5', 'Schlaf: 7, oft wach gelegen\nStimmung: 6,5 (müde)\n\nEnergie: ging so\nWichtigstes heute: 3 Dinge']]);
+  s.ruf(S('2026-12-14', 'morgens', 'Schlaf 7,5 · Stimmung 10 · Energie 4'));
+  assert.deepEqual(s.werte[1].slice(2), ['Schlaf 7,5 · Stimmung 10 · Energie 4', 'Schlaf: 7,5, oft wach gelegen\nStimmung: 10 (müde)\n\nEnergie: 4, ging so\nWichtigstes heute: 3 Dinge']);
+});
 test('Unsinn und fehlende Einstellung werden abgelehnt', () => {
   const s = lade([]);
-  for (const a of [S('heute', 'morgens', 'Schlaf 7'), S('2026-12-14', 'mittags', 'Schlaf 7'), S('2026-12-14', 'morgens', '=HYPERLINK("x")'), S('2026-12-14', 'morgens', '')]) assert.throws(() => s.ruf(a));
+  for (const a of [S('heute', 'morgens', 'Schlaf 7'), S('2026-12-14', 'mittags', 'Schlaf 7'), S('2026-12-14', 'morgens', '=HYPERLINK("x")'), S('2026-12-14', 'morgens', ''), S('2026-12-14', 'morgens', 'Schlaf 11')]) assert.throws(() => s.ruf(a));
   assert.equal(s.werte.length, 1);
   assert.throws(() => lade([], '').ruf({}), /Kennung/);
 });

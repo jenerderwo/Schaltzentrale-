@@ -515,7 +515,7 @@ function pruefen() {
   console.log('Hinweise: OK (' + hinweiseLesen().length + ' für heute)');
   if (EINSTELLUNGEN.hoerkatalog) radioPruefen();
   // Jedes Experiment prüft sich selbst. Fehlt einem etwas, stört das die anderen nicht.
-  Object.keys(globalThis).filter(function (n) { return /^labor_[a-z0-9_]+_pruefen$/.test(n); }).sort().forEach(function (n) {
+  Object.getOwnPropertyNames(globalThis).filter(function (n) { return /^labor_[a-z0-9_]+_pruefen$/.test(n); }).sort().forEach(function (n) {
     try {
       console.log(globalThis[n]());
     } catch (err) {

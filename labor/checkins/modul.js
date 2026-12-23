@@ -37,7 +37,7 @@ export default {
     let art = artJetzt(new Date()), werte = {}, zeitraum = w.speicher.lies('_zeitraum', 30), meldung = '', skript = null;
     function vorbelegen() { const z = hat(w, art); werte = z ? leseWerte(z[2]) : {}; }
     const eintragen = () => `<div class="karte"><div class="wahl">${['morgens', 'abends'].map(a => `<button type="button" class="btn leise" data-art="${a}" aria-pressed="${a === art}">${a === 'morgens' ? 'Morgen' : 'Abend'}</button>`).join('')}</div>
-      ${FRAGEN[art].map(f => `<label class="regler"><span>${FELDER[f].name}${FELDER[f].hochIstSchwer ? ' <span class="sub">10 = sehr hoch</span>' : ''}</span><output>${werte[f] ?? '–'}</output><input type="range" min="1" max="10" step="1" value="${werte[f] ?? 5}" data-f="${f}"${werte[f] ? '' : ' class="leer"'}></label>`).join('')}
+      ${FRAGEN[art].map(f => `<label class="regler"><span>${FELDER[f].name}${FELDER[f].hochIstSchwer ? ' <span class="sub">10 = sehr hoch</span>' : ''}</span><output>${werte[f] ? komma(werte[f]) : '–'}</output><input type="range" min="1" max="10" step="1" value="${werte[f] ?? 5}" data-f="${f}"${werte[f] ? '' : ' class="leer"'}></label>`).join('')}
       <button type="button" class="btn breit" data-tun="sichern" ${Object.keys(werte).length ? '' : 'disabled'}>${hat(w, art) ? 'Ändern' : 'Eintragen'}</button></div>`;
     function auswertung(tage) {
       if (tage.length < 3) return '<p class="note">Der Verlauf erscheint ab drei Tagen mit Check-in.</p>';
@@ -82,7 +82,9 @@ export default {
       }
       if (tun === 'uebertragen') {
         b.disabled = true;
-        try { for (const z of geraet(w)) await senden(z); meldung = 'Alles übertragen.'; } catch { meldung = 'Das hat nicht geklappt. Die Einträge bleiben auf diesem Gerät.'; }
+        let offen = 0; // einer, der nicht geht, hält die übrigen nicht auf
+        for (const z of geraet(w)) try { await senden(z); } catch { offen++; }
+        meldung = offen ? 'Nicht alles ließ sich übertragen. Der Rest bleibt auf diesem Gerät.' : 'Alles übertragen.';
       }
       if (tun === 'kopieren') { try { await navigator.clipboard.writeText(geraet(w).map(z => z.join('\t')).join('\n')); meldung = 'Kopiert.'; } catch { meldung = 'Kopieren ist hier nicht möglich.'; } }
       if (!w.ende.aborted) zeichne();

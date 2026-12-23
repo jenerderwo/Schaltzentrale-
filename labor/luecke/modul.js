@@ -15,7 +15,7 @@ export default {
   kurz: 'Schlägt Aufgaben vor, die in deine freie Zeit bis zum nächsten Termin passen.',
   stil: 'stil.css', hosts: [],
   seite(flaeche, w) {
-    let weg = new Set();
+    let weg = new Set(), ruheBis = 0;
     const zeichne = () => {
       const l = lage(w);
       if (!l) { flaeche.innerHTML = '<p class="note">Der Kalender ist noch nicht geladen.</p>'; return; }
@@ -36,7 +36,8 @@ export default {
     });
     flaeche.addEventListener('click', e => {
       const b = e.target.closest('button'), id = b?.closest('[data-id]')?.dataset.id;
-      if (b?.dataset.tun === 'erledigt') { const t = w.daten().aufgaben.find(x => x.id === id); if (t) w.aufgabe.erledigt(t); return; }
+      if (Date.now() < ruheBis) return; // ein Doppeltipp soll nicht die nachrückende Aufgabe treffen
+      if (b?.dataset.tun === 'erledigt') { ruheBis = Date.now() + 400; const t = w.daten().aufgaben.find(x => x.id === id); if (t) w.aufgabe.erledigt(t); return; }
       if (b?.dataset.tun === 'andere') for (const x of flaeche.querySelectorAll('[data-id]')) weg.add(x.dataset.id);
       if (b?.dataset.tun === 'alle') weg = new Set();
       if (b) zeichne();

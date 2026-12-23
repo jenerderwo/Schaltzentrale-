@@ -13,3 +13,4 @@ form{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}
 form .sub{grid-column:1/-1;margin:0;min-height:20px}
 .ende{padding:18vh 0;text-align:center}
 .ende .knoepfe{justify-content:center}
+:host{overflow-wrap:anywhere}

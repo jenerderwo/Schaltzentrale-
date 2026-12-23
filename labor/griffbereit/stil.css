@@ -11,3 +11,4 @@
 .list input{flex:none}
 .list .sub{display:block;font-weight:400}
 @media(min-width:560px){.reihe{grid-template-columns:repeat(6,minmax(0,1fr))}}
+:host{overflow-wrap:anywhere}

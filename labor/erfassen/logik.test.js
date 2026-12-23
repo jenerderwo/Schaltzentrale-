@@ -5,7 +5,7 @@ const H = new Date(2026, 11, 14, 9, 0); // Montag
 const k = t => aufgabenAus(t, H).map(a => [a.titel, a.datum, a.zeit]);
 const eine = (t, ...soll) => test(t, () => assert.deepEqual(k(t), [soll]));
 eine('morgen um halb acht Zug nehmen', 'Zug nehmen', '2026-12-15', '07:30');
-eine('Freitag viertel nach drei Paket abholen', 'Paket abholen', '2026-12-18', '03:15');
+eine('Freitag viertel nach drei Paket abholen', 'Paket abholen', '2026-12-18', '15:15');
 eine('morgen viertel vor neun Zahnarzt', 'Zahnarzt', '2026-12-15', '08:45');
 eine('morgen dreiviertel acht losfahren', 'Losfahren', '2026-12-15', '07:45');
 eine('morgen viertel acht losfahren', 'Losfahren', '2026-12-15', '07:15');
@@ -25,6 +25,17 @@ eine('Ähm, ich muss noch Leim kaufen', 'Leim kaufen', null, null);
 eine('Fr 15 Uhr Leim holen', 'Leim holen', '2026-12-18', '15:00');
 eine('Leim holen Mi', 'Leim holen', '2026-12-16', null);
 eine('So geht das nicht', 'So geht das nicht', null, null);
+eine('morgen halb eins Essen', 'Essen', '2026-12-15', '12:30');
+eine('morgen viertel eins Essen', 'Essen', '2026-12-15', '12:15');
+eine('morgen um eins Essen', 'Essen', '2026-12-15', '13:00');
+eine('morgen um 2 Kaffee', 'Kaffee', '2026-12-15', '14:00');
+eine('morgen früh um fünf aufstehen', 'Aufstehen', '2026-12-15', '05:00');
+eine('morgen nachts um zwei Sternschnuppen', 'Sternschnuppen', '2026-12-15', '02:00');
+eine('morgen um 4:30 los', 'Los', '2026-12-15', '04:30');
+eine('Film 24 Uhr', 'Film', '2026-12-14', '23:59');
+eine('morgen vor acht Uhr da sein', 'Da sein', '2026-12-15', '08:00');
+eine('morgen zehn vor acht Uhr da sein', 'Da sein', '2026-12-15', '07:50');
+eine('morgen halb zwölf Essen', 'Essen', '2026-12-15', '11:30');
 // Was keine Uhrzeit ist, bleibt stehen
 eine('drei Äpfel und zwei Birnen kaufen', 'Drei Äpfel und zwei Birnen kaufen', null, null);
 eine('um ein Angebot bitten', 'Ein Angebot bitten', null, null);

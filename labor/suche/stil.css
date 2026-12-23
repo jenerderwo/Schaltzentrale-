@@ -9,3 +9,4 @@ button.zeile:focus-visible,a.zeile:focus-visible{outline:2px solid var(--clay);o
 a .art{color:var(--clay);font-weight:700}
 .knoepfe{margin:0 0 12px}
 .neu{margin-top:16px;text-align:left;justify-items:start;font-weight:500;padding:10px 14px}
+:host{overflow-wrap:anywhere}

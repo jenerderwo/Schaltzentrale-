@@ -16,6 +16,7 @@ for (const [w, n] of Object.entries(ZAHL)) if (n > 1 && n < 32 && !Object.values
 const oder = o => Object.keys(o).sort((a, b) => b.length - a.length).join('|');
 const Z = `(\\d{1,2}|${oder(ZAHL)})`;
 const zahl = w => /^\d/.test(w) ? +w : ZAHL[w.toLowerCase()];
+const VOR = '(?:(?:um|ab|gegen|vor|nach|bis|spätestens)(?: um)? )';
 const uhr = min => { const m = (min + 1440) % 1440; return `um ${p2(Math.floor(m / 60))}:${p2(m % 60)}`; };
 const MONAT = 'januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember';
 const re = (muster, art = 'gi') => new RegExp(`(?<![\\p{L}\\p{N}])(?:${muster})(?![\\p{L}\\p{N}])`, art + 'u');
@@ -35,17 +36,21 @@ export function normalisiere(text, jetzt) {
   // „Fr 15 Uhr“, „Mo früh“: Kürzel nur groß geschrieben und nur vor einer Zeitangabe, sonst wäre „So geht das“ ein Sonntag
   s = s.replace(/(?<![\p{L}\p{N}])(Mo|Di|Mi|Do|Fr|Sa|So)\.?(?= (?:\d{1,2}[:. ]|um |ab |gegen |halb |viertel |früh|morgens|mittags?|nachmittags?|vormittags?|abends?)|$)/gu, k => TAGE[KURZ.indexOf(k.replace('.', ''))]);
   // Uhrzeiten
-  const stunde = w => { const n = zahl(w); return n >= 0 && n <= 24 ? n : null; };
-  const mit = (muster, versatz) => r(`(?:um |ab |gegen )?${muster} ${Z}(?: uhr)?`, (_, ...a) => { const h = stunde(a.at(-3)); return h === null || h === 0 ? null : uhr(h * 60 + versatz(a)); });
+  // „um zwei“ meint den Nachmittag, außer es steht früh, morgens, vormittags oder nachts dabei.
+  const nachts = re('nachts?').test(s), frueh = nachts || re('früh|frueh|morgens|vormittags?').test(s);
+  const stunde = w => { const n = zahl(w); return !(n >= 0 && n <= 24) ? null : n >= 1 && n <= 5 && !frueh ? n + 12 : n; };
+  const mit = (muster, versatz) => r(`${VOR}?${muster} ${Z}(?: uhr)?`, (_, ...a) => { const h = stunde(a.at(-3)); return h === null || h === 0 ? null : uhr(h * 60 + versatz(a)); });
   mit(`${Z} (vor|nach) halb`, a => -30 + (/^v/i.test(a[1]) ? -1 : 1) * zahl(a[0]));
   mit('halb', () => -30);
   mit('viertel (vor|nach)', a => /^v/i.test(a[0]) ? -15 : 15);
   mit('dreiviertel', () => -15);
   mit('viertel', () => -45);
-  r(`(?:um |ab |gegen )${Z}(?: minuten)? (vor|nach) ${Z}(?: uhr)?`, (_, m, w, h) => stunde(h) === null ? null : uhr(stunde(h) * 60 + (/^v/i.test(w) ? -1 : 1) * zahl(m)));
-  r(`(?:um |ab |gegen )?${Z} uhr ${Z}`, (_, h, m) => stunde(h) === null || zahl(m) < 5 || zahl(m) > 59 ? null : uhr(stunde(h) * 60 + zahl(m)));
-  r(`(?:um |ab |gegen )?${Z} uhr`, (_, h) => stunde(h) === null ? null : uhr(stunde(h) * 60));
-  r(`(?:um|gegen) (${oder(ZAHL)})`, (g, h) => /^eine?[mr]?$/i.test(h) || stunde(h) === null || stunde(h) > 24 ? null : uhr(stunde(h) * 60));
+  for (const muster of [`(?:um |ab |gegen )${Z}(?: minuten)? (vor|nach) ${Z}(?: uhr)?`, `${Z}(?: minuten)? (vor|nach) ${Z} uhr`]) r(muster, (_, m, w, h) => stunde(h) === null ? null : uhr(stunde(h) * 60 + (/^v/i.test(w) ? -1 : 1) * zahl(m)));
+  r(`${VOR}?${Z} uhr ${Z}`, (_, h, m) => stunde(h) === null || zahl(m) < 5 || zahl(m) > 59 ? null : uhr(stunde(h) * 60 + zahl(m)));
+  r(`${VOR}?${Z} uhr`, (_, h) => stunde(h) === null ? null : zahl(h) === 24 ? 'um 23:59' : uhr(stunde(h) * 60)); // 24 Uhr gehört noch zum selben Tag
+  r(`(?:um|gegen) (${oder(ZAHL)}|[1-5])(?![:.]\\d)`, (g, h) => /^eine?[mr]?$/i.test(h) || stunde(h) === null || stunde(h) > 24 ? null : uhr(stunde(h) * 60));
+  // parse.js liest „nachts“ als 22 Uhr und zählt 12 Stunden dazu; steht die Uhrzeit schon da, stört das Wort.
+  if (nachts && /um 0[1-5]:/.test(s)) s = s.replace(re('nachts'), ' ');
   // Tage
   r(`in (${oder(ZAHL)}) (tagen?|wochen?)`, (_, n, e) => `in ${zahl(n)} ${e}`);
   r(`(?:am |den )?(${oder(ORDNUNG)}) (${MONAT})`, (_, t, m) => `am ${ORDNUNG[t.toLowerCase()]}. ${m}`);

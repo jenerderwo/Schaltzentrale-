@@ -17,3 +17,4 @@
 .notiz input{flex:1}
 @media(min-width:560px){.leiste .btn{flex:1}.stellen .btn{flex:1}}
 @media(max-height:480px){.zeit{font-size:36vh}.bahn{margin:6px 0 2px}.leiste .btn{flex:1}}
+:host{overflow-wrap:anywhere}

@@ -10,6 +10,7 @@ test('freie Zeit mit Puffer, während eines Termins, am Abend', () => {
 test('Dauer: eigene Angabe vor Schätzung', () => {
   assert.deepEqual(dauerVon(A('a', '', 'Alex anrufen')), { min: 15, geschaetzt: true }); assert.deepEqual(dauerVon(A('a', '', 'Alex anrufen'), { a: 60 }), { min: 60, geschaetzt: false });
   assert.equal(dauerVon(A('b', '', 'Irgendwas')).min, 30);
+  assert.deepEqual(['Miete überweisen', 'Tonleitern üben', 'Übendes'].map(t => dauerVon(A('c', '', t)).min), [15, 60, 30]);
 });
 test('Dringendes zuerst, zu Langes und Terminiertes bleibt draußen', () => {
   const l = [A('ohne', ''), A('spaeter', '2027-02-01'), A('heute', '2026-12-14'), A('lang', '2026-12-01', 'Regal bauen'), A('alt', '2026-12-10', 'Alex anrufen'), A('abends', '2026-12-14T18:00'), A('vorbei', '2026-12-14T08:00'), A('serie', '2026-12-16', 'Ding', { serie: true })];

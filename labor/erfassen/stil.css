@@ -9,3 +9,4 @@ textarea{font-size:18px;line-height:1.45;resize:vertical;min-height:120px}
 [data-tun=sprechen]{grid-auto-flow:column;gap:8px}
 [data-tun=sprechen] svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 [data-tun=sprechen][aria-pressed=true]{background:var(--claywash);border-color:var(--clay);color:var(--clay)}
+:host{overflow-wrap:anywhere}

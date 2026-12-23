@@ -69,7 +69,7 @@ export function beobachtungen(tage) {
 }
 /** Genau die Schreibweise des Check-in-Ablaufs, damit beide dieselbe Tabelle benutzen können. */
 export function schreibeWerte(art, werte) {
-  return FRAGEN[art].filter(f => werte[f]).map(f => `${FELDER[f].name} ${werte[f]}`).join(' · ');
+  return FRAGEN[art].filter(f => werte[f]).map(f => `${FELDER[f].name} ${String(werte[f]).replace('.', ',')}`).join(' · ');
 }
 export const artJetzt = (jetzt) => jetzt.getHours() < 14 ? 'morgens' : 'abends'; // Grenze wie im Check-in-Ablauf
 /** Zeilen aus der Tabelle und vom Gerät. Was auf dem Gerät noch wartet, ist neuer und gilt. */

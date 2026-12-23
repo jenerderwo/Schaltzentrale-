@@ -10,6 +10,7 @@ test('liest die Schreibweise der Tabelle, Unsinn fällt weg', () => {
 test('schreiben und lesen ergibt dasselbe', () => {
   assert.equal(schreibeWerte('morgens', { schlaf: 7, stimmung: 6, energie: 5 }), 'Schlaf 7 · Stimmung 6 · Energie 5');
   assert.equal(schreibeWerte('abends', { stimmung: 6, belastung: 3, schlaf: 9 }), 'Stimmung 6 · Belastung 3');
+  assert.equal(schreibeWerte('morgens', leseWerte('Schlaf 7,5')), 'Schlaf 7,5');
   assert.equal(schreibeWerte('morgens', { stimmung: 4 }), 'Stimmung 4');
 });
 test('je Tag: Stimmung gemittelt, fremde Zeilen übergangen, sortiert', () => {

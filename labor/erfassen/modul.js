@@ -22,7 +22,9 @@ export default {
       <div class="unten"><button type="button" class="btn leise" data-tun="sprechen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Sprechen</span></button><button type="button" class="btn" data-tun="anlegen" disabled>Anlegen</button></div>
       <p class="note">Jede Zeile wird eine Aufgabe. Auch „außerdem“, „und dann“ und „nächste Aufgabe“ trennen.</p>`;
     const $ = s => flaeche.querySelector(s), feld = $('textarea'), sprechen = $('[data-tun=sprechen]'), sag = t => { $('.meldung').textContent = t; };
-    feld.value = von.inhalt || w.speicher.lies('_entwurf', '');
+    // Geteiltes lässt einen angefangenen Entwurf unberührt; er kommt nach dem Anlegen zurück.
+    let fremd = !!(von.inhalt || von.link);
+    feld.value = fremd ? von.inhalt : w.speicher.lies('_entwurf', '');
     sprechen.hidden = !Erkennung;
 
     const liste = () => aufgabenAus(feld.value, new Date());
@@ -39,7 +41,8 @@ export default {
       if (l.length > 20) return sag('Bitte höchstens 20 Aufgaben auf einmal.');
       // Der geteilte Link gehört zur ersten Aufgabe und landet in deren Beschreibung.
       w.aufgabe.neu(l.map((r, i) => ({ inhalt: r.titel, dueString: dueString(r), faellig: r.datum ? neueFaelligkeit('', r.datum, r.zeit) : '', serie: !!r.serie, notiz: [r.bis ? 'Frist: bis ' + wannText({ ...r, bis: false, zeit: null }, new Date()).replace(/^.*\((.*)\)$/, '$1') : '', i ? '' : link].filter(Boolean).join('\n') })));
-      feld.value = ''; link = ''; w.speicher.loesche('_entwurf'); sag(''); zeichne();
+      if (!fremd) w.speicher.loesche('_entwurf');
+      feld.value = w.speicher.lies('_entwurf', ''); fremd = false; link = ''; sag(''); zeichne();
     }
 
     function hoeren() {
@@ -58,7 +61,7 @@ export default {
       try { e.start(); } catch { hoert = null; zustand(); }
     }
     function zustand() { sprechen.setAttribute('aria-pressed', !!hoert); sprechen.querySelector('span').textContent = hoert ? 'Ich höre zu …' : 'Sprechen'; }
-    const merken = () => w.speicher.schreib('_entwurf', feld.value.slice(0, 5000));
+    const merken = () => fremd || w.speicher.schreib('_entwurf', feld.value.slice(0, 5000));
 
     feld.addEventListener('input', () => { sag(''); merken(); zeichne(); });
     flaeche.addEventListener('click', e => {
