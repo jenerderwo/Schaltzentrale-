@@ -15,6 +15,7 @@ export default {
   stil: 'stil.css', hosts: [],
   // Schließt David ein geöffnetes Experiment, läuft seite() neu und zeigt von selbst den nächsten Schritt.
   seite(flaeche, w) {
+    let ruheBis = 0; // Ein Doppeltipp soll nicht auch den nächsten Schritt beiseitelegen.
     function zeichne() {
       const l = offen(w), s = l[0], plan = s ? null : morgen(w);
       flaeche.innerHTML = s ? `<h2 class="gross schritt">${s.name}</h2><p class="was">${w.esc(s.text)}</p>
@@ -25,7 +26,7 @@ export default {
     flaeche.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (b?.dataset.auf) w.oeffnen(b.dataset.auf);
-      if (b?.dataset.gut) { w.speicher.schreib('_gut', beiseite(w.speicher.lies('_gut'), tagPlus(0), b.dataset.gut)); zeichne(); }
+      if (b?.dataset.gut && Date.now() > ruheBis) { ruheBis = Date.now() + 400; const vorher = w.speicher.lies('_gut'); w.speicher.schreib('_gut', beiseite(w.speicher.lies('_gut'), tagPlus(0), b.dataset.gut)); zeichne(); w.melde('Bis morgen beiseitegelegt', () => { w.speicher.schreib('_gut', vorher); zeichne(); }); }
     });
     w.beiAenderung(zeichne);
     beiAngebot(w, zeichne);
