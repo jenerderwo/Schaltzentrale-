@@ -1,5 +1,6 @@
 import { tagPlus } from '../../logik/aufgaben.js';
 import { tagesplan } from '../../logik/tag.js';
+import { biete } from '../abendrunde/runde.js';
 import { geradeDran, haken, istGepackt, ohneRegel, packliste, regelnAus, tagJetzt } from './logik.js';
 
 const liste = (w, tag) => packliste(regelnAus(w.speicher.lies('regeln', '')), w.daten().termine, tag);
@@ -59,8 +60,11 @@ export default {
   karte(flaeche, w) {
     const zeichne = () => {
       const d = dran(w), offen = d?.dinge || [];
+      if (d?.tag === tagPlus(1) && w.istAn('abendrunde')) { flaeche.textContent = ''; return; }
       flaeche.innerHTML = !w.speicher.lies('regeln') ? 'Antippen und aufschreiben, was du wofür brauchst.' : d ? `Für ${wann(d.tag)}: <b>${offen.slice(0, 5).map(x => w.esc(x.ding)).join(', ')}</b>${offen.length > 5 ? ` und ${offen.length - 5} mehr` : ''}` : '';
     };
+    // Nur das für morgen gehört in die Abendrunde. Vor dem Losgehen meldet sich die eigene Karte.
+    biete(w, () => { const d = dran(w); return d?.tag === tagPlus(1) ? `Für morgen: ${d.dinge.map(x => x.ding).join(', ')}` : ''; });
     w.beiAenderung(zeichne);
     zeichne();
   }

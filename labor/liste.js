@@ -5,6 +5,7 @@ export const EXPERIMENTE = [
   { id: 'erfassen', name: 'Erfassen', kurz: 'Mehrere Aufgaben auf einmal sprechen, tippen oder aus anderen Apps teilen.', bereich: 'uebersicht' },
   { id: 'suche', name: 'Suche', kurz: 'Findet Aufgaben, Termine, Kacheln und Songs, auch mit Tippfehler.', bereich: 'uebersicht' },
   { id: 'woche', name: 'Wochenblick', kurz: 'Zeigt, welche Tage voll sind und wo Luft ist, und verteilt Aufgaben um.', bereich: 'uebersicht', karte: true, skript: true },
+  { id: 'abendrunde', name: 'Abendrunde', kurz: 'Führt dich abends durch Aufräumen, Einpacken und Check-in und endet mit einem Blick auf morgen.', bereich: 'uebersicht', karte: true },
   { id: 'aufraeumen', name: 'Aufräumen', kurz: 'Geht liegen gebliebene Aufgaben einzeln mit dir durch.', bereich: 'uebersicht', karte: true },
   { id: 'griffbereit', name: 'Griffbereit', kurz: 'Deine wichtigsten Kacheln direkt auf „Heute“, passend zur Uhrzeit.', bereich: 'uebersicht', karte: true },
   { id: 'einpacken', name: 'Einpacken', kurz: 'Sagt dir abends und vor dem Losgehen, was du mitnehmen musst.', bereich: 'uebersicht', karte: true },

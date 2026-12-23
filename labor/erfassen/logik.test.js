@@ -59,3 +59,6 @@ test('Geteiltes: Link im Text, doppelter Titel, nur Link', () => {
   assert.deepEqual(geteilt({ link: 'https://www.example.com/a' }), { inhalt: 'Ansehen: example.com', link: 'https://www.example.com/a' });
   assert.deepEqual(geteilt({}), { inhalt: '', link: '' });
 });
+test('gesprochene Uhrzeit ohne Tag landet am selben Tag wie die getippte, auch abends', () => {
+  for (const jetzt of [H, new Date(2026, 11, 14, 19, 30)]) assert.deepEqual(['um acht Wecker stellen', '8 Uhr Wecker stellen', 'um 8 Uhr Wecker stellen'].map(t => { const [a] = aufgabenAus(t, jetzt); return [a.titel, a.datum, a.zeit].join(); }).filter((x, i, l) => x !== l[1]), []);
+});

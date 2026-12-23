@@ -45,6 +45,9 @@ export function suche(eintraege, frage, max = 12) {
   return treffer.sort((a, b) => b.summe - a.summe || rang(a.e) - rang(b.e)).slice(0, max).map(t => t.e);
 }
 
+/** Gerade erst angelegt und noch unterwegs zu Todoist? Dann nicht noch einmal anbieten. */
+export const unterwegs = (aufgaben, titel) => (aufgaben || []).some(t => t.wartet && glatt(t.inhalt) === glatt(titel));
+
 /** Tag als Suchwörter: „freitag“, „morgen“, „24.12.“ finden, was dann ansteht. */
 function tagWorte(datum, jetzt) {
   if (!datum) return 'ohne datum';
@@ -55,7 +58,7 @@ function tagWorte(datum, jetzt) {
 /** Baut das Verzeichnis aus den Daten der App. */
 export function verzeichnis(stand, jetzt) {
   const v = [];
-  for (const t of stand.aufgaben || []) if (!t.wartet) v.push({ art: 'aufgabe', titel: t.inhalt, sub: [wann(t, jetzt) || 'ohne Datum', t.notiz].filter(Boolean).join(' · '), auch: tagWorte(t.faellig.slice(0, 10), jetzt), ziel: t.id });
+  for (const t of stand.aufgaben || []) v.push({ art: 'aufgabe', wartet: !!t.wartet, titel: t.inhalt, sub: [t.wartet ? 'wird gespeichert …' : '', wann(t, jetzt) || 'ohne Datum', t.notiz].filter(Boolean).join(' · '), auch: tagWorte(t.faellig.slice(0, 10), jetzt), ziel: t.id });
   for (const t of stand.termine || []) {
     const tag = t.beginn.slice(0, 10);
     v.push({ art: 'termin', titel: t.titel, sub: [kurzDatum(tag) + (t.ganztags ? '' : ' ' + t.beginn.slice(11, 16).replace(/^0/, '')), t.ort.split(',')[0]].filter(Boolean).join(' · '), auch: tagWorte(tag, jetzt) + ' ' + t.ort, ziel: { tag, key: t.id + '|' + t.beginn } });

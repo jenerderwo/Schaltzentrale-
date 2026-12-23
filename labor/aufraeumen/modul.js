@@ -1,5 +1,6 @@
 import { parse } from '../../logik/parse.js';
 import { kurzDatum, neueFaelligkeit, wannText } from '../../logik/aufgaben.js';
+import { biete } from '../abendrunde/runde.js';
 import { ABEND_AB, alter, liegtAn, ziele } from './logik.js';
 
 export default {
@@ -61,7 +62,9 @@ export default {
   },
   /** Erst abends und wenn es sich lohnt */
   karte(flaeche, w) {
-    const zeichne = () => { const jetzt = new Date(), n = liegtAn(w.daten().aufgaben, jetzt).length; flaeche.textContent = n >= 3 && jetzt.getHours() >= ABEND_AB ? `${n} Aufgaben warten auf eine Entscheidung.` : ''; };
+    const text = () => { const jetzt = new Date(), n = liegtAn(w.daten().aufgaben, jetzt).length; return n >= 3 && jetzt.getHours() >= ABEND_AB ? `${n} Aufgaben warten auf eine Entscheidung.` : ''; };
+    const zeichne = () => { flaeche.textContent = w.istAn('abendrunde') ? '' : text(); };
+    biete(w, text);
     w.beiAenderung(zeichne);
     zeichne();
   }

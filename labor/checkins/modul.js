@@ -1,4 +1,5 @@
 import { kurzDatum, tagPlus } from '../../logik/aufgaben.js';
+import { biete } from '../abendrunde/runde.js';
 import { artJetzt, beobachtungen, erinnern, FELDER, FRAGEN, jeTag, leseWerte, schreibeWerte, verlauf, vergleich, wochentage, zusammen } from './logik.js';
 
 const komma = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
@@ -106,7 +107,9 @@ export default {
   },
   // Bewusst ohne Werte: „Heute“ sieht auch, wer neben dir steht.
   karte(flaeche, w) {
-    const zeichne = () => { const art = artJetzt(new Date()); flaeche.textContent = hat(w, art) || !erinnern(new Date()) ? '' : `Noch kein Check-in für heute ${art === 'morgens' ? 'Morgen' : 'Abend'}.`; };
+    const text = () => { const art = artJetzt(new Date()); return hat(w, art) || !erinnern(new Date()) ? '' : `Noch kein Check-in für heute ${art === 'morgens' ? 'Morgen' : 'Abend'}.`; };
+    const zeichne = () => { flaeche.textContent = artJetzt(new Date()) === 'abends' && w.istAn('abendrunde') ? '' : text(); };
+    biete(w, text);
     w.beiAenderung(zeichne);
     zeichne();
   }
