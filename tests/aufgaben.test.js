@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { anwenden, gruppieren, neueFaelligkeit, wann, wannText } from '../logik/aufgaben.js';
+import { anwenden } from '../logik/befehle.js';
+import { gruppieren, neueFaelligkeit, wann, wannText } from '../logik/aufgaben.js';
 const H = new Date(2026, 11, 14, 9, 0); // Montag
 const A = (id, faellig = '') => ({ id, inhalt: id, notiz: '', faellig, serie: false });
 
@@ -15,11 +16,11 @@ test('Verschieben behält die Uhrzeit, außer es wird eine neue genannt', () => 
   assert.equal(neueFaelligkeit('', '2026-12-15', null), '2026-12-15');
 });
 test('wartende Befehle wirken auf die Anzeige, nicht auf den Stand', () => {
-  const stand = [A('a', '2026-12-14'), A('b')];
-  const r = anwenden(stand, [{ art: 'erledigt', id: 'a' }, { art: 'verschieben', id: 'b', faellig: '2026-12-16' }, { art: 'neu', uuid: 'x', inhalt: 'Neu' }]);
+  const stand = { aufgaben: [A('a', '2026-12-14'), A('b')] };
+  const r = anwenden(stand, [{ art: 'erledigt', id: 'a' }, { art: 'verschieben', id: 'b', faellig: '2026-12-16' }, { art: 'neu', uuid: 'x', inhalt: 'Neu' }]).aufgaben;
   assert.deepEqual(r.map(t => [t.id, t.faellig]), [['b', '2026-12-16'], ['neu:x', '']]);
-  assert.equal(stand.length, 2);
-  assert.equal(stand[1].faellig, '');
+  assert.equal(stand.aufgaben.length, 2);
+  assert.equal(stand.aufgaben[1].faellig, '');
 });
 test('Texte', () => {
   assert.equal(wann(A('a', '2026-12-14T08:30'), H), '8:30');

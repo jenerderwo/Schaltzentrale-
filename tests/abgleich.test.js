@@ -6,7 +6,7 @@ function baue(sende, aufgaben = [A('a'), A('b')]) {
   const u = { uhr: 0, meldungen: [], gesendet: [] };
   u.a = erstelleAbgleich({ stand: { aufgaben }, speichere: s => { u.gespeichert = JSON.parse(JSON.stringify(s)); }, geaendert() {}, melde: t => u.meldungen.push(t), jetzt: () => u.uhr,
     sende: b => { u.gesendet.push(b); return sende(b); } });
-  u.ids = () => u.a.aufgaben().map(t => t.id).join();
+  u.ids = () => u.a.sicht().aufgaben.map(t => t.id).join();
   return u;
 }
 const erledigt = (uuid, id) => ({ uuid, art: 'erledigt', id });

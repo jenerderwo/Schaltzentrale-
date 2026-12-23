@@ -1,13 +1,16 @@
 // Hält den letzten bekannten Stand und die Warteschlange der Änderungen, spricht mit dem Dienst.
 // Alles Äußere wird hineingereicht, damit es ohne Browser testbar ist (tests/abgleich.test.js).
-import { anwenden } from './aufgaben.js';
+import { anwenden } from './befehle.js';
+
+// Diese Felder übernimmt die App unverändert aus der Antwort, sofern sie da sind.
+const FELDER = ['aufgaben', 'routinen', 'termine', 'tage', 'standards', 'hinweise', 'hinweiseWeg', 'orte', 'startorte', 'kacheln', 'heuteSeite'];
 
 /**
  * sende(befehle) → Antwort des Google-Skripts oder Error mit .art
  * speichere(stand), stand (Startwert), geaendert(), melde(text)
  */
 export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, jetzt = Date.now }) {
-  const s = { aufgaben: null, termine: null, termineFehler: false, kacheln: null, heuteSeite: '', zeit: 0, dauer: 0, befehle: [], ...stand };
+  const s = { termineFehler: false, zeit: 0, dauer: 0, befehle: [], ...stand };
   let laeuft = null, fehler = '';
   const fertig = () => { speichere(s); geaendert(); };
 
@@ -21,13 +24,12 @@ export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, je
       const e = (r.ergebnisse || {})[b.uuid];
       if (e !== 'ok' && e !== 'abgelehnt') continue; // bleibt in der Warteschlange
       s.befehle = s.befehle.filter(x => x.uuid !== b.uuid);
-      if (e === 'ok') s.aufgaben = anwenden(s.aufgaben || [], [b]);
-      else melde(b.art === 'neu' ? `„${b.inhalt}“ wurde nicht angelegt. Bitte anders schreiben.` : 'Todoist hat die Änderung nicht angenommen. Sie ist zurückgenommen.');
+      if (e === 'ok') Object.assign(s, anwenden(s, [b]));
+      else melde(b.art === 'neu' ? `„${b.inhalt}“ wurde nicht angelegt. Bitte anders schreiben.` : 'Die Änderung wurde nicht angenommen und ist zurückgenommen.');
     }
-    if (r.kacheln) { s.kacheln = r.kacheln; s.heuteSeite = r.heuteSeite; }
-    if (r.termine) s.termine = r.termine;
+    for (const f of FELDER) if (r[f]) s[f] = r[f];
     if (r.termine || r.kalenderFehler) s.termineFehler = !r.termine;
-    if (r.aufgaben) { s.aufgaben = r.aufgaben; s.zeit = jetzt(); s.dauer = s.zeit - beginn; }
+    if (r.aufgaben) { s.zeit = jetzt(); s.dauer = s.zeit - beginn; }
     fertig();
   }
 
@@ -35,7 +37,8 @@ export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, je
     stand: s,
     fehler: () => fehler,
     laeuft: () => !!laeuft,
-    aufgaben: () => s.aufgaben || s.befehle.length ? anwenden(s.aufgaben || [], s.befehle) : null,
+    /** Stand samt noch nicht bestätigter Änderungen */
+    sicht: () => anwenden(s, s.befehle),
     /** Änderung vormerken. Gesendet wird sie erst nach der Frist, bis dahin lässt sie sich zurücknehmen. */
     befehl(b, frist) { s.befehle = [...s.befehle, { ...b, ab: jetzt() + frist }]; fertig(); },
     zurueck(uuid) { s.befehle = s.befehle.filter(b => b.uuid !== uuid); fertig(); },

@@ -4,15 +4,15 @@ import { parse } from '../logik/parse.js';
 const H = new Date(2026, 11, 14);
 const F = [
  // [Eingabe, Titel, Datum, Uhrzeit, bis, Serie]
- ['Montag Abend essen mit Sonja', 'Essen mit Sonja', '2026-12-21', '19:00'],
- ['Montagabend essen mit Sonja', 'Essen mit Sonja', '2026-12-21', '19:00'],
- ['Essen mit Sonja Montag abends', 'Essen mit Sonja', '2026-12-21', '19:00'],
+ ['Montag Abend essen mit Alex', 'Essen mit Alex', '2026-12-21', '19:00'],
+ ['Montagabend essen mit Alex', 'Essen mit Alex', '2026-12-21', '19:00'],
+ ['Essen mit Alex Montag abends', 'Essen mit Alex', '2026-12-21', '19:00'],
  ['morgen früh Bäcker', 'Bäcker', '2026-12-15', '08:00'],
  ['heute Abend Wäsche', 'Wäsche', '2026-12-14', '19:00'],
- ['Sonja anrufen heute', 'Sonja anrufen', '2026-12-14', null],
+ ['Alex anrufen heute', 'Alex anrufen', '2026-12-14', null],
  ['um 18 Uhr Paket abholen', 'Paket abholen', '2026-12-14', '18:00'],
  ['Paket abholen 18:30', 'Paket abholen', '2026-12-14', '18:30'],
- ['übermorgen 18:30 Probe mit Pierre', 'Probe mit Pierre', '2026-12-16', '18:30'],
+ ['übermorgen 18:30 Probe mit Kim', 'Probe mit Kim', '2026-12-16', '18:30'],
  ['Zahnarzt am 21.12. um 9:30', 'Zahnarzt', '2026-12-21', '09:30'],
  ['Zahnarzt 3.1. um 8', 'Zahnarzt', '2027-01-03', '08:00'],
  ['Gitarre abholen Freitag 15 Uhr', 'Gitarre abholen', '2026-12-18', '15:00'],

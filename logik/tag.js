@@ -3,14 +3,14 @@
 // Schreibweisen im Kalender (gemeinsam mit Morning Brief und alter Heute-Seite, nicht einseitig ändern):
 //   „Fällt aus: …“ im Titel · „[flexibel]“, „[Routine …]“, „Schule – aus WebUntis“, „[Weg] …“, „[Danach] …“ in der Beschreibung
 //   „Fahrt von X nach Y“ = fertige Verbindung aus der Fahrplan-App (Spezifikation A36)
+import { eingetragen, fahrtFuer, min, standardFuer, wegeDesTages, wegId, zeilen, ZUHAUSE } from './wege.js';
+
 export const WECKER_VOR_ABFAHRT = 12; // Minuten
 export const TAGESENDE = 22 * 60;
 
-export const min = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 export const hm = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
 export const dauer = m => m < 60 ? m + ' Min.' : Math.floor(m / 60) + ' Std.' + (m % 60 ? ' ' + m % 60 + ' Min.' : '');
 
-const zeilen = text => String(text || '').split(/\r?\n|<br\s*\/?>/i).map(z => z.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim()).filter(Boolean);
 const istFahrt = t => /^fahrt von .+ nach .+/i.test(t.titel.trim());
 
 function art(t) {
@@ -19,18 +19,6 @@ function art(t) {
   if (/Schule – aus WebUntis/i.test(t.text) || t.farbe === '7') return 'schule';
   if (/\[Routine/i.test(t.text)) return 'routine';
   return 'termin';
-}
-
-/** „ab 7:13 · 47 Min · Notiz“ → { ab, wegzeit, notiz }, sonst null (übersprungen, kein Weg) */
-export function leseWeg(s) {
-  if (/^(übersprungen|kein weg|gleicher ort)/i.test(s)) return null;
-  const r = { ab: null, wegzeit: 0, notiz: [] };
-  for (const x of s.split('·').map(y => y.trim()).filter(Boolean)) {
-    const ab = /^ab (\d{1,2}:\d{2})$/.exec(x), mi = /^(\d+)\s*Min\.?$/i.exec(x);
-    if (ab) r.ab = min(ab[1]); else if (mi) r.wegzeit = +mi[1]; else r.notiz.push(x);
-  }
-  r.notiz = r.notiz.join(' · ');
-  return r.ab === null && !r.wegzeit ? null : r;
 }
 
 const ortKurz = x => x.replace(/,\s*Freiburg im Breisgau/g, '').replace(/^Freiburg,\s*/, '').replace(/,\s*Bstg\.\s*\d+/g, '').trim();
@@ -56,33 +44,46 @@ function fahrtZeile(t) {
   };
 }
 
-function wegZeilen(t) {
-  const r = [];
-  for (const z of zeilen(t.text)) {
-    const m = /^\[(Weg|Danach)\]\s*(.+)$/i.exec(z), w = m && leseWeg(m[2]);
-    if (!w) continue;
-    const hin = m[1].toLowerCase() === 'weg';
-    const von = w.ab ?? (hin ? Math.max(0, t.von - w.wegzeit) : t.bis);
-    const bis = w.wegzeit ? von + w.wegzeit : hin ? Math.max(von, t.von) : von;
-    r.push({ art: w.ab === null ? 'weg' : 'abfahrt', von, bis, titel: hin ? 'Weg: ' + t.titel : 'Weg nach „' + t.titel + '“', sub: [w.notiz, w.wegzeit ? w.wegzeit + ' Min.' : ''].filter(Boolean).join(' · ') });
-  }
-  return r;
+/** Weg → Zeile im Ablauf; ohne Angabe gilt vorläufig der Standardweg. */
+function wegZeile(w, standards) {
+  const fest = eingetragen(w), r = fest || standardFuer(w, standards);
+  if (!r || r.skip || r.kein || !(r.abfahrt || r.wegzeit)) return null;
+  const nach = w.herkunft ? w.herkunft.bis : 0;
+  // Ohne feste Abfahrt: nach Hause gleich los, sonst so, dass David pünktlich da ist.
+  const von = r.abfahrt ? min(r.abfahrt) : w.ziel && w.nach !== ZUHAUSE ? Math.max(nach, w.ziel.von - r.wegzeit) : nach;
+  const bis = r.wegzeit ? von + r.wegzeit : w.ziel ? Math.max(von, w.ziel.von) : von;
+  return { art: r.abfahrt ? 'abfahrt' : 'weg', von, bis, titel: w.von + ' → ' + w.nach, sub: [r.notiz, r.wegzeit ? r.wegzeit + ' Min.' : ''].filter(Boolean).join(' · '), vorlaeufig: !fest, weg: wegId(w), zuSpaet: w.ziel && bis > w.ziel.von ? w.ziel : null };
 }
 
-/** Alles für einen Tag: { zeilen: [{art, von, bis, titel, sub, wecker?, details?}], ganztags: [titel], flexibel: [titel] } */
-export function tagesplan(termine, tag) {
-  const plan = { zeilen: [], ganztags: [], flexibel: [] };
-  for (const roh of termine) {
-    if (/^fällt aus:/i.test(roh.titel)) continue;
-    if (roh.ganztags) { if (roh.beginn.slice(0, 10) <= tag && tag < roh.ende.slice(0, 10)) plan.ganztags.push(roh.titel); continue; }
-    if (roh.beginn.slice(0, 10) > tag || roh.ende <= tag + 'T00:00') continue;
-    const t = { ...roh, von: roh.beginn.slice(0, 10) < tag ? 0 : min(roh.beginn.slice(11)), bis: roh.ende.slice(0, 10) > tag ? 1440 : min(roh.ende.slice(11)) };
-    const a = art(t);
-    if (a === 'flexibel') plan.flexibel.push(t.titel);
-    else if (a === 'fahrt') plan.zeilen.push(fahrtZeile(t));
-    else plan.zeilen.push({ art: a, von: t.von, bis: t.bis, titel: t.titel, sub: t.ort.split(',')[0] }, ...wegZeilen(t));
+/** Termine eines Tages, sortiert und mit Minuten seit Mitternacht; ohne Ausfälle, Ganztägiges und Flexibles. */
+export function tagestermine(termine, tag) {
+  return termine.filter(t => !t.ganztags && !/^fällt aus:/i.test(t.titel) && t.beginn.slice(0, 10) <= tag && t.ende > tag + 'T00:00')
+    .map(t => ({ ...t, key: t.id + '|' + t.beginn, art: art(t), von: t.beginn.slice(0, 10) < tag ? 0 : min(t.beginn.slice(11)), bis: t.ende.slice(0, 10) > tag ? 1440 : min(t.ende.slice(11)) }))
+    .filter(t => t.art !== 'flexibel').sort((a, b) => a.von - b.von || a.bis - b.bis);
+}
+
+/**
+ * Alles für einen Tag. angaben: { tag: Tagesangabe, standards, orte } (siehe wege.js)
+ * → { zeilen: [{art, von, bis, titel, sub, key?, weg?, wecker?, details?}], ganztags: [titel], flexibel: [titel], hinweise: [text], wege: [Weg ohne die durch eine Fahrt gedeckten], offen: [Weg] }
+ */
+export function tagesplan(termine, tag, { tag: tagInfo = {}, standards = [], orte = [] } = {}) {
+  const da = termine.filter(t => !/^fällt aus:/i.test(t.titel));
+  const liste = tagestermine(termine, tag);
+  const wege = wegeDesTages(liste, tagInfo, orte).filter(w => !fahrtFuer(w, liste));
+  const wegZ = wege.map(w => wegZeile(w, standards)).filter(Boolean);
+  const zeilenT = liste.map(t => t.art === 'fahrt' ? { ...fahrtZeile(t), key: t.key } : { art: t.art, von: t.von, bis: t.bis, titel: t.titel, sub: t.ort.split(',')[0], key: t.key });
+  const plan = {
+    zeilen: [...wegZ, ...zeilenT].sort((a, b) => a.von - b.von || a.bis - b.bis),
+    ganztags: da.filter(t => t.ganztags && t.beginn <= tag && tag < t.ende).map(t => t.titel),
+    flexibel: da.filter(t => !t.ganztags && t.beginn.slice(0, 10) === tag && art(t) === 'flexibel').map(t => t.titel),
+    hinweise: wegZ.filter(z => z.zuSpaet).map(z => `${z.zuSpaet.titel} (${hm(z.zuSpaet.von)}): Mit dem Weg ${z.titel} bist du erst um ${hm(z.bis)} da.`),
+    wege,
+    offen: wege.filter(w => !eingetragen(w))
+  };
+  for (const t of zeilenT.filter(z => z.art === 'termin' || z.art === 'routine')) for (const w of wegZ) {
+    if (w.weg.startsWith(t.key + '|')) continue;
+    if (t.von < w.bis && w.von < t.bis) plan.hinweise.push(`${t.titel} (${hm(t.von)}) überschneidet sich mit „${w.titel}“ (${hm(w.von)}–${hm(w.bis)}).`);
   }
-  plan.zeilen.sort((a, b) => a.von - b.von || a.bis - b.bis);
   const erste = plan.zeilen.find(z => z.art === 'abfahrt');
   if (erste && erste.von < 720) erste.wecker = Math.max(0, erste.von - WECKER_VOR_ABFAHRT);
   return plan;

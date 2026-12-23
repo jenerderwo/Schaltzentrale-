@@ -8,7 +8,7 @@ Persönliche App für Aufgaben und Alltag. Oberfläche als installierbare Web-Ap
 |---|---|
 | `index.html`, `stil.css`, `app.js` | Darstellung und Bedienung |
 | `dienst.js` | einzige Stelle für Netz und Speicher auf dem Gerät |
-| `logik/` | Datumserkennung, Aufgaben, Abgleich; ohne Browser testbar |
+| `logik/` | Datumserkennung, Aufgaben, Tagesablauf, Wege, Abgleich; ohne Browser testbar |
 | `skript/` | Code für das Google-Skript, wird von Hand dorthin kopiert |
 | `sw.js` | Start ohne Netz; `FASSUNG` bei jeder Änderung hochzählen |
 

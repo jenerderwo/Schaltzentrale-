@@ -5,14 +5,16 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 function lade(antworten = {}, kalender = () => ({ getEvents: () => [] })) {
-  const anfragen = [];
+  const anfragen = [], speicher = { APP_SCHLUESSEL: 'geheim', TODOIST_TOKEN: ' t ' };
   const c = vm.createContext({
     console: { log() {}, error() {} },
-    EINSTELLUNGEN: { heuteSeite: 'https://example.com', ausgeblendeteProjekte: ['LISTEN'], kalender: ['K'], kacheln: { uebersicht: [], werkstatt: [] } },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: n => ({ APP_SCHLUESSEL: 'geheim', TODOIST_TOKEN: ' t ' })[n] }) },
+    EINSTELLUNGEN: { heuteSeite: 'https://example.com', ausgeblendeteProjekte: ['LISTEN'], kalender: ['K'], hinweisOrdner: 'H', standardwege: [{ von: 'A', nach: 'B', beginn: '', nachEnde: '', wegzeit: 10 }, { von: 'A', nach: 'C', beginn: '', nachEnde: '', wegzeit: 5 }], kacheln: { uebersicht: [], werkstatt: [] } },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: n => speicher[n], getProperties: () => ({ ...speicher }), setProperty(n, w) { speicher[n] = w; }, deleteProperty(n) { delete speicher[n]; } }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
+    CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) },
+    DriveApp: { getFolderById: () => ({ getFilesByName: () => { const d = [{ getLastUpdated: () => 1, getBlob: () => ({ getDataAsString: () => JSON.stringify({ hinweise: ['Nur Text', { text: 'Mail', mailId: 'm1' }] }) }) }]; return { hasNext: () => d.length > 0, next: () => d.pop() }; } }) },
     CalendarApp: { getCalendarById: kalender },
-    Utilities: { formatDate: (d, z, f) => new Date(d.getTime() + 3600e3).toISOString().slice(0, f.includes('HH') ? 16 : 10) },
+    Utilities: { parseDate: d => new Date(d + ':00+01:00'), formatDate: (d, z, f) => new Date(d.getTime() + 3600e3).toISOString().slice(0, f.includes('HH') ? 16 : 10) },
     UrlFetchApp: { fetch(url, o) {
       const pfad = url.replace('https://api.todoist.com/api/v1', '');
       anfragen.push({ pfad, ...o });
@@ -21,7 +23,7 @@ function lade(antworten = {}, kalender = () => ({ getEvents: () => [] })) {
     } }
   });
   vm.runInContext(fs.readFileSync(new URL('../skript/Code.gs', import.meta.url), 'utf8'), c);
-  return { anfragen, post: o => JSON.parse(c.doPost({ postData: { contents: JSON.stringify(o) } }).text) };
+  return { anfragen, speicher, post: o => JSON.parse(c.doPost({ postData: { contents: JSON.stringify(o) } }).text) };
 }
 const liste = (...results) => ({ '/tasks?limit=200': () => [200, { results, next_cursor: null }] });
 const syncOk = o => [200, { sync_status: Object.fromEntries(JSON.parse(o.payload.commands).map(b => [b.uuid, 'ok'])) }];
@@ -82,4 +84,24 @@ test('Kalender: Termine kommen in Ortszeit; ein Kalenderfehler hält die Aufgabe
   assert.deepEqual(s.post({ schluessel: 'geheim' }).termine.map(t => [t.beginn, t.ende, t.ganztags]), [['2026-12-24T10:00', '2026-12-24T14:00', false], ['2026-12-24', '2026-12-25', true]]);
   const r = lade(liste(), () => null).post({ schluessel: 'geheim' });
   assert.deepEqual([r.kalenderFehler, r.termine, r.aufgaben], [true, undefined, []]);
+});
+test('Routinen kommen getrennt, Hinweise und gemerkte Wege sind dabei', () => {
+  const s = lade(liste({ id: '1', content: 'R', project_id: 'P', labels: ['Routine'], description: '[Kalender-ID: x]', due: { date: '2026-12-24' } }));
+  const r = s.post({ schluessel: 'geheim', befehle: [{ uuid: 'a', art: 'standard', weg: { von: 'A', nach: 'B', beginn: '', nachEnde: '', wegzeit: 20 } }, { uuid: 'b', art: 'tag', datum: '2099-01-01', angabe: { start: 'X' } }, { uuid: 'c', art: 'hinweisweg', key: 'm1', um: '2099-01-01' }] });
+  assert.deepEqual([r.aufgaben.length, r.routinen[0].text], [0, '[Kalender-ID: x]']);
+  assert.deepEqual(r.hinweise, [{ text: 'Nur Text', mailId: '' }, { text: 'Mail', mailId: 'm1' }]);
+  assert.deepEqual(r.standards.map(w => w.nach + w.wegzeit), ['B20', 'C5']);
+  assert.deepEqual([r.tage, r.hinweiseWeg], [{ '2099-01-01': { start: 'X' } }, { m1: '2099-01-01' }]);
+  assert.equal(JSON.stringify(r).includes('geheim'), false);
+});
+test('Ausfall und Weg ändern nur den gemeinten Termin und wirken nur einmal', () => {
+  const termin = beginn => { const t = { titel: 'Sport', text: 'Notiz<br>[Weg] alt', getId: () => 'i', getStartTime: () => new Date(beginn), getTitle: () => t.titel, setTitle: x => { t.titel = x; }, getDescription: () => t.text, setDescription: x => { t.text = x; } }; return t; };
+  const falsch = termin('2026-12-24T08:00:00+01:00'), richtig = termin('2026-12-24T09:00:00+01:00');
+  // Beim Lesen der Tagesliste (2 Tage) leer, beim Suchen (1 Minute) beide
+  const s = lade(liste(), () => ({ getEvents: (a, b) => b - a > 60000 ? [] : [falsch, richtig] }));
+  const t = { id: 'i', beginn: '2026-12-24T09:00', kalender: 0 };
+  const befehle = [{ uuid: 'a', art: 'faelltaus', termin: t }, { uuid: 'b', art: 'weg', termin: t, zeile: 'Weg', angabe: 'ab 8:15 · 40 Min' }];
+  s.post({ schluessel: 'geheim', befehle });
+  assert.deepEqual(s.post({ schluessel: 'geheim', befehle: [...befehle, { uuid: 'c', art: 'faelltaus', termin: { ...t, id: 'weg' } }] }).ergebnisse, { a: 'ok', b: 'ok', c: 'abgelehnt' });
+  assert.deepEqual([richtig.titel, richtig.text, falsch.titel], ['Fällt aus: Sport', 'Notiz<br>[Weg] ab 8:15 · 40 Min', 'Sport']);
 });

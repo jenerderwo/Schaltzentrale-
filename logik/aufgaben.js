@@ -1,6 +1,5 @@
 // Aufgaben-Logik ohne Darstellung und ohne Netz. Tests: node tests/aufgaben.test.js
 // Aufgabe: { id, inhalt, notiz, faellig: ''|'JJJJ-MM-TT'|'JJJJ-MM-TTThh:mm', serie: bool, wartet?: bool }
-// Befehl:  { uuid, art: 'neu'|'erledigt'|'verschieben', id?, faellig?, inhalt?, notiz?, dueString?, serie?, ab }
 import { TAGE, EN, p2, ymd } from './parse.js';
 
 const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -35,17 +34,6 @@ export function wann(t, jetzt = new Date()) {
 export function neueFaelligkeit(alt, datum, zeit) {
   const z = zeit || (alt || '').slice(11, 16);
   return datum + (z ? 'T' + z : '');
-}
-
-/** Wendet noch nicht bestätigte Befehle auf den letzten bekannten Stand an. */
-export function anwenden(aufgaben, befehle) {
-  let liste = aufgaben;
-  for (const b of befehle) {
-    if (b.art === 'neu') liste = [...liste, { id: 'neu:' + b.uuid, inhalt: b.inhalt, notiz: b.notiz || '', faellig: b.faellig || '', serie: !!b.serie, wartet: true }];
-    if (b.art === 'erledigt') liste = liste.filter(t => t.id !== b.id);
-    if (b.art === 'verschieben') liste = liste.map(t => t.id === b.id ? { ...t, faellig: b.faellig } : t);
-  }
-  return liste;
 }
 
 export function gruppieren(aufgaben, jetzt = new Date()) {

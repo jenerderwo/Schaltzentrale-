@@ -118,3 +118,21 @@ li[data-det]{cursor:pointer}
 .morgen p{margin:4px 0;color:var(--soft)}
 .morgen b{color:var(--ink);font-variant-numeric:tabular-nums}
 .past .t .end{display:inline;font-size:inherit;color:inherit}
+
+/* Hinweise und Wege */
+.hinweise{list-style:none;margin:12px 0;padding:4px 14px;background:var(--claywash);border-radius:14px}
+.hinweise li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:4px 0}
+.hinweise li+li{border-top:1px solid var(--hair)}
+.hinweise button{flex:none;width:40px;height:40px;border:1px solid var(--hair);border-radius:10px;background:var(--bg);color:var(--ink);font-size:17px;cursor:pointer}
+.wegeKnopf{margin:10px 0 0}
+[data-det]{cursor:pointer}
+.det .act{padding:8px 0 2px}
+.done .what{color:var(--soft)}
+.breit{width:100%}
+.paar{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+dialog .act{padding:6px 0 0}
+dialog .haken{display:flex;align-items:center;gap:10px;min-height:44px}
+dialog .haken input{width:22px;height:22px;min-height:0;flex:none}
+.wahl{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 0;cursor:pointer}
+.wahl .sub{display:block}
+.wahl:focus-visible,[data-det]:focus-visible{outline:2px solid var(--clay);outline-offset:2px;border-radius:6px}
