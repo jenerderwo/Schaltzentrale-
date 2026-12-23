@@ -65,6 +65,7 @@
  <p class="ganztags" id="ganztags" hidden></p>
  <ol class="tl" id="tl"></ol>
  <div id="morgenBlock" hidden><h2>Morgen</h2><div class="morgen" id="morgen"></div></div>
+ <div id="laborKarten"></div>
  <p class="note abstand" id="heuteSeite" hidden><a id="heuteLink" target="_blank" rel="noopener">Bisherige Heute-Seite öffnen</a> (Bus-Playlist und Player)</p>
 </div></section>
 
@@ -83,6 +84,8 @@
  <p class="kicker">Alles, was ich im Alltag benutze</p>
  <h1>Übersicht</h1>
  <div id="gruppen"></div>
+ <div id="labor-uebersicht"></div>
+ <div id="laborBlock" hidden><h2 class="abstand">Labor</h2><p class="note">Experimente zum Ausprobieren. Ein Fehler darin stört den Rest der App nicht.</p><button class="btn leise" id="laborKnopf" type="button">Labor öffnen</button></div>
  <h2 class="abstand">Diese App</h2>
  <p class="note" id="abgleichInfo"></p>
  <div class="knoepfe">
@@ -97,6 +100,7 @@
  <p class="kicker">Gitarrenbau</p>
  <h1>Werkstatt</h1>
  <div id="werkGruppen"></div>
+ <div id="labor-werkstatt"></div>
  <h2>Was hier noch hineinkommt</h2>
  <p class="empty">Kundenaufträge, Material, Rechner und Notizen für die Werkstatt.</p>
 </div></section>
@@ -105,9 +109,14 @@
  <p class="kicker">Reisen</p>
  <h1>Urlaub</h1>
  <p class="empty">Noch leer. Kommt später.</p>
+ <div id="labor-urlaub"></div>
 </div></section>
 
 </main>
+<section class="voll" id="labor" aria-labelledby="laborTitel" hidden>
+ <header><button type="button" id="laborZurueck" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="laborTitel"></h1></header>
+ <div class="vollInhalt" id="laborInhalt"><div class="in"><div id="laborListe"></div><div id="laborSeite" hidden></div></div></div>
+</section>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <dialog id="verbinden">

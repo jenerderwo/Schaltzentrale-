@@ -54,7 +54,7 @@ let scrollT;
 track.addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => markiere(Math.round(track.scrollLeft / track.clientWidth)), 60); }, { passive: true });
 addEventListener('resize', () => { track.scrollLeft = aktiv * track.clientWidth; });
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input, dialog')) return;
+  if (e.target.closest('input, dialog, .voll')) return;
   const n = aktiv + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
   if (n !== aktiv && panes[n]) zeige(panes[n].id, true);
 });
@@ -354,7 +354,8 @@ function zeichneStatus() {
   $('heuteSeite').hidden = !s.heuteSeite?.startsWith('https://');
   if (!$('heuteSeite').hidden) $('heuteLink').href = s.heuteSeite;
 }
-function zeichne() { zeichneTag(); zeichneAufgaben(); zeichneStatus(); }
+let labor = null;
+function zeichne() { zeichneTag(); zeichneAufgaben(); zeichneStatus(); labor?.geaendert(); }
 
 // ---------- Verbindung ----------
 function verbindenOeffnen(v = dienst.verbindung()) {
@@ -404,6 +405,21 @@ if (dienst.radioAn()) {
   import('./radio.js').then(r => r.starteRadio({ toast, imBlick: () => panes[aktiv]?.id === 'radio' })).catch(e => { console.error(e); $('radioMeldung').textContent = 'Das Radio konnte nicht geladen werden.'; });
 }
 
+// ---------- Labor (Experimente, alle anfangs aus) ----------
+import('./labor/labor.js').then(l => {
+  labor = l.starteLabor({
+    daten() {
+      const s = abgleich.sicht(), radio = dienst.radioStand();
+      return {
+        heute: tagPlus(0), zeit: s.zeit, termine: s.termine || [], aufgaben: s.aufgaben || [], routinen: s.routinen || [], tage: s.tage || {}, standards: s.standards || [], orte: s.orte || [],
+        hinweise: s.hinweise || [], kacheln: s.kacheln || {}, radio: { songs: radio.songs || [], vorrat: radio.vorrat || [] }
+      };
+    },
+    aendern(befehle, text) { if (dienst.verbindung()) aendern(befehle, text); else toast('Die App ist noch nicht verbunden.'); },
+    melde: toast, skript: dienst.laborFrage
+  });
+}).catch(e => console.error(e));
+
 // ---------- Installieren, Aktualisieren ----------
 let installFrage;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installFrage = e; $('installieren').hidden = false; });
@@ -412,7 +428,7 @@ if ('serviceWorker' in navigator) {
   const schonDa = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js');
   // Neue Fassung ist geladen: neu starten, außer David tippt gerade.
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (schonDa && !addIn.value && !$('gedankeIn').value && !offen && !document.querySelector('dialog[open]')) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (schonDa && !addIn.value && !$('gedankeIn').value && !labor?.offen() && !offen && !document.querySelector('dialog[open]')) location.reload(); });
 }
 
 // ---------- Start ----------

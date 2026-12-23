@@ -169,3 +169,20 @@ a.btn{display:grid;place-items:center;text-decoration:none}
 .tagkopf{font-size:13px;font-weight:700;color:var(--soft);padding:14px 0 4px}
 #radioVerlauf .act{padding-left:0}
 .act a{font-size:14px;font-weight:600;border:1px solid var(--sage);background:var(--sagewash);border-radius:10px;padding:0 12px;min-height:40px;display:grid;place-items:center;text-decoration:none}
+/* Labor */
+.voll{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+.voll header{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;border-bottom:1px solid var(--hair)}
+.voll header h1{font-size:24px}
+.voll header button{all:unset;cursor:pointer;display:grid;place-items:center;width:48px;height:48px;border-radius:12px}
+.voll header button:focus-visible{outline:2px solid var(--clay)}
+.voll header svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vollInhalt{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px max(5vw,16px) calc(40px + env(safe-area-inset-bottom,0px))}
+.versuch{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.versuch .haken{flex:1;padding:10px 0;cursor:pointer}
+.versuch .sub{display:block}
+.versuch .fehler{color:var(--clay)}
+button.tile{font:inherit;color:inherit;text-align:left;cursor:pointer}
+.laborKarte{border:1px solid var(--hair);border-radius:14px;padding:8px 12px 10px;margin-top:12px}
+.laborKarte>button{all:unset;cursor:pointer;display:block;width:100%;font-size:13px;font-weight:700;color:var(--soft);min-height:28px}
+.laborKarte>button:focus-visible{outline:2px solid var(--clay);outline-offset:2px;border-radius:6px}
+input[type=checkbox]{accent-color:var(--clay)}

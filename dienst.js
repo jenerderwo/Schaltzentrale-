@@ -28,6 +28,16 @@ export async function sende(befehle, v = verbindung(), radio) {
   try { return await r.json(); } catch { throw fehler('skript'); }
 }
 
+/** Fragt den eigenen Teil eines Experiments im Google-Skript (Funktion labor_<id>). */
+export async function laborFrage(id, anfrage, v = verbindung()) {
+  if (!v) throw new Error('Die App ist noch nicht mit dem Google-Skript verbunden.');
+  const r = await fetch(v.adresse, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ schluessel: v.schluessel, labor: id, anfrage }), credentials: 'omit', signal: AbortSignal.timeout(60000) })
+    .then(r => r.json()).catch(() => { throw new Error(navigator.onLine ? 'Das Google-Skript antwortet gerade nicht.' : 'Kein Netz.'); });
+  if (r.fehler === 'labor') throw new Error(r.text);
+  if (!('labor' in r)) throw new Error('Das Google-Skript kennt dieses Experiment noch nicht.');
+  return r.labor;
+}
+
 /** Verbindungsdaten als Link-Anhang (hinter #, geht nie an einen Server) und zurück. */
 export const alsAnhang = v => '#verbinden=' + encodeURIComponent(v.adresse.split('/')[5] + '.' + v.schluessel);
 export function ausAnhang(hash) {

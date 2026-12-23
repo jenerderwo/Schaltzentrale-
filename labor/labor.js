@@ -1,0 +1,152 @@
+// Das Labor: Experimente ein- und ausschalten, öffnen und einsperren. Ein Fehler hier drin berührt die übrige App nicht.
+import { lies, schreib } from '../dienst.js';
+import { EXPERIMENTE } from './liste.js';
+import { esc, flaeche, werkzeugFuer } from './werkzeug.js';
+
+const AN = 'labor-an', WACHE = 'labor-wache', STARTFRIST = 2500;
+const $ = id => document.getElementById(id);
+
+/** app: siehe werkzeug.js; zusätzlich beiWechsel() nach dem Öffnen und Schließen */
+export function starteLabor(app) {
+  const an = new Set((lies(AN) || []).filter(id => EXPERIMENTE.some(x => x.id === id)));
+  const fehler = {};                 // id → letzter Fehlertext in dieser Sitzung
+  const laufend = new Map();         // Ort ('seite' oder 'karte:<id>') → { id, z, aufraeumen }
+  const sichern = () => schreib(AN, [...an]);
+  const zu = id => EXPERIMENTE.find(x => x.id === id);
+
+  // Hat sich ein Experiment beim letzten Start aufgehängt, steht die Wache noch da: abschalten.
+  const haengt = lies(WACHE);
+  localStorage.removeItem(WACHE);
+  if (haengt && an.delete(haengt)) { sichern(); app.melde(`Das Experiment „${zu(haengt).name}“ hat sich beim letzten Mal aufgehängt und ist jetzt aus.`); }
+  let wache;
+  function bewachen(id) {
+    schreib(WACHE, id);
+    clearTimeout(wache);
+    wache = setTimeout(() => localStorage.removeItem(WACHE), STARTFRIST);
+  }
+  // Wer die App selbst schließt, hat keinen Hänger erlebt.
+  addEventListener('pagehide', () => localStorage.removeItem(WACHE));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) localStorage.removeItem(WACHE); });
+
+  function merkeFehler(id, e) {
+    console.error(`Labor ${id}:`, e);
+    fehler[id] = String(e?.message || e).slice(0, 200);
+    if (!$('laborListe').hidden) zeichneListe();
+  }
+  const auswaerts = e => { const id = /\/labor\/([a-z0-9-]+)\//.exec((e.filename || '') + ' ' + (e.error?.stack || e.reason?.stack || ''))?.[1]; if (id && zu(id)) merkeFehler(id, e.error || e.reason); };
+  addEventListener('error', auswaerts);
+  addEventListener('unhandledrejection', auswaerts);
+
+  async function starte(id, teil, huelle, start) {
+    const ort = teil === 'seite' ? 'seite' : 'karte:' + id;
+    beende(ort);
+    bewachen(id);
+    const z = werkzeugFuer(id, app, start), eintrag = { id, z };
+    laufend.set(ort, eintrag);
+    try {
+      const { default: modul } = await import(`./${id}/modul.js`);
+      if (!modul[teil]) { laufend.delete(ort); return false; }
+      const inhalt = await flaeche(huelle, `labor/${id}`, modul.stil);
+      if (laufend.get(ort) !== eintrag) return false; // inzwischen geschlossen
+      const aufraeumen = await modul[teil](inhalt, z.werkzeug);
+      if (laufend.get(ort) !== eintrag) aufraeumen?.(); else eintrag.aufraeumen = aufraeumen;
+      return true;
+    } catch (e) {
+      if (laufend.get(ort) !== eintrag) return false;
+      merkeFehler(id, e);
+      if (teil === 'seite') huelle.shadowRoot?.replaceChildren(Object.assign(document.createElement('p'), { textContent: navigator.onLine ? 'Dieses Experiment ist abgestürzt. Der Rest der App läuft weiter. Schalte es im Labor aus, wenn es wieder passiert.' : 'Dieses Experiment braucht beim ersten Mal Netz.' }));
+      return teil === 'seite';
+    }
+  }
+  function beende(ort) {
+    const l = laufend.get(ort);
+    if (!l) return;
+    laufend.delete(ort);
+    l.z.beenden();
+    try { l.aufraeumen?.(); } catch (e) { merkeFehler(l.id, e); }
+  }
+
+  // ---------- Vollbild: Liste oder ein Experiment ----------
+  let offen = '';
+  function zeigeVoll(was) {
+    if (!offen) history.pushState({ labor: true }, ''); // Zurück-Taste des Handys schließt
+    offen = was;
+    $('labor').hidden = false; $('track').inert = $('tabs').inert = true;
+    $('laborListe').hidden = was !== 'liste'; $('laborSeite').hidden = was === 'liste';
+    $('laborTitel').textContent = was === 'liste' ? 'Labor' : zu(was).name;
+    $('laborInhalt').scrollTop = 0; $('laborZurueck').focus({ preventScroll: true });
+  }
+  function schliessen() {
+    if (!offen) return;
+    offen = ''; beende('seite');
+    $('laborSeite').replaceChildren();
+    $('labor').hidden = true; $('track').inert = $('tabs').inert = false;
+    app.beiWechsel?.();
+  }
+  app.schliessen = () => { if (offen) history.back(); };
+  addEventListener('popstate', schliessen);
+  $('laborZurueck').onclick = () => app.schliessen();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !document.querySelector('dialog[open]')) app.schliessen(); });
+  function oeffne(id, start) {
+    zeigeVoll(id);
+    const huelle = document.createElement('div');
+    $('laborSeite').replaceChildren(huelle);
+    starte(id, 'seite', huelle, start);
+  }
+
+  // ---------- Darstellung ----------
+  const kachel = x => `<button type="button" class="tile" data-labor="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.kurz)}</span></button>`;
+  function zeichneKacheln() {
+    for (const bereich of ['uebersicht', 'werkstatt', 'urlaub']) {
+      const teil = EXPERIMENTE.filter(x => an.has(x.id) && x.bereich === bereich);
+      $('labor-' + bereich).innerHTML = teil.length ? `<h2>Aus dem Labor</h2><div class="tiles">${teil.map(kachel).join('')}</div>` : '';
+    }
+    $('laborKnopf').textContent = `Labor öffnen (${an.size} von ${EXPERIMENTE.length} an)`;
+    $('laborBlock').hidden = !EXPERIMENTE.length;
+  }
+  function zeichneListe() {
+    const gruppen = { uebersicht: 'Alltag', werkstatt: 'Werkstatt', urlaub: 'Urlaub' };
+    $('laborListe').innerHTML = '<p class="note">Lauter Versuche. Alles ist anfangs aus. Was dir gefällt, bleibt an, den Rest lässt du einfach aus.</p>'
+      + Object.entries(gruppen).map(([b, titel]) => {
+        const teil = EXPERIMENTE.filter(x => x.bereich === b);
+        return teil.length ? `<h2>${titel}</h2><ul class="list">${teil.map(x => `<li class="versuch"><label class="haken"><input type="checkbox" data-schalter="${x.id}"${an.has(x.id) ? ' checked' : ''}><span><b>${esc(x.name)}</b><span class="sub">${esc(x.kurz)}</span>${fehler[x.id] ? `<span class="sub fehler">Fehler: ${esc(fehler[x.id])}</span>` : ''}</span></label>${an.has(x.id) ? `<button type="button" class="btn leise" data-labor="${x.id}">Öffnen</button>` : ''}</li>`).join('')}</ul>` : '';
+      }).join('');
+  }
+  async function zeichneKarten() {
+    for (const [ort] of laufend) if (ort.startsWith('karte:')) beende(ort);
+    $('laborKarten').replaceChildren();
+    for (const x of EXPERIMENTE.filter(x => x.karte && an.has(x.id))) {
+      const huelle = Object.assign(document.createElement('div'), { className: 'laborKarte' }), innen = document.createElement('div');
+      const knopf = Object.assign(document.createElement('button'), { type: 'button', textContent: x.name });
+      knopf.dataset.labor = x.id;
+      huelle.append(knopf, innen); $('laborKarten').append(huelle);
+      if (!await starte(x.id, 'karte', innen)) huelle.remove(); // Karte kaputt: weglassen, „Heute“ bleibt unberührt
+    }
+  }
+  document.addEventListener('click', e => { const id = e.target.closest('[data-labor]')?.dataset.labor; if (id && zu(id)) oeffne(id); });
+  $('laborKnopf').onclick = () => { zeichneListe(); zeigeVoll('liste'); };
+  $('laborListe').addEventListener('change', e => {
+    const id = e.target.dataset.schalter;
+    if (!id) return;
+    if (e.target.checked) an.add(id); else an.delete(id);
+    delete fehler[id];
+    sichern(); zeichneListe(); zeichneKacheln(); zeichneKarten();
+    $('laborListe').querySelector(`[data-schalter="${id}"]`).focus({ preventScroll: true });
+  });
+
+  /** Kurzbefehle und „Teilen“ aus Android: ?labor=<id>&… oder ?titel=…&text=…&link=… */
+  function ausAdresse() {
+    const angaben = Object.fromEntries(new URLSearchParams(location.search));
+    const id = angaben.labor || (['titel', 'text', 'link'].some(k => k in angaben) ? 'erfassen' : '');
+    if (!id || 'state' in angaben) return; // state gehört zur Spotify-Anmeldung
+    history.replaceState(null, '', location.pathname);
+    delete angaben.labor;
+    if (an.has(id)) oeffne(id, angaben);
+    else if (zu(id)) app.melde(`Dafür bitte erst „${zu(id).name}“ im Labor einschalten.`);
+  }
+  zeichneKacheln(); zeichneKarten(); ausAdresse();
+  return {
+    geaendert() { for (const { z } of laufend.values()) z.geaendert(); },
+    offen: () => !!offen
+  };
+}

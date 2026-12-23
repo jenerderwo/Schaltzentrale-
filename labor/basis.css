@@ -1,0 +1,35 @@
+/* Grundstil für alle Experimente. Farben (--bg, --ink …) kommen aus stil.css und gelten auch hier, hell und dunkel. */
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+:host{display:block;color:var(--ink);font:16px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2{font-family:"Fraunces",Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:30px}
+h2{font-size:20px;margin:22px 0 8px}
+h3{font-size:14px;font-weight:700;color:var(--soft);margin:18px 0 4px}
+p{margin:6px 0}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{display:inline-grid;place-items:center;font-weight:700;border:0;border-radius:12px;background:var(--clay);color:#fff;padding:0 16px;min-height:48px;text-decoration:none}
+.btn.leise{background:var(--wash);color:var(--ink);border:1px solid var(--hair)}
+.btn.breit{width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.karte{background:var(--wash);border-radius:14px;padding:12px 14px;margin:10px 0}
+.karte.wichtig{background:var(--claywash)}
+.karte.ruhig{background:var(--sagewash)}
+.gross{font-family:"Fraunces",Georgia,serif;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}
+.sub,.note{color:var(--soft);font-size:14px}
+.meldung{color:var(--clay);font-size:14.5px;min-height:22px}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-top:1px solid var(--hair);padding:10px 0}
+.list li:first-child{border-top:0}
+label{display:block;font-size:14px;font-weight:600;color:var(--soft);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1.5px solid var(--hair);background:var(--wash);color:var(--ink);min-height:48px}
+input[type=checkbox],input[type=radio]{width:22px;min-height:22px;height:22px;accent-color:var(--clay)}
+input[type=range]{padding:0;accent-color:var(--clay)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--clay)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--clay);outline-offset:2px;border-radius:8px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px 6px 0;border-top:1px solid var(--hair)}
+th{font-size:13px;color:var(--soft)}
+svg text{fill:currentColor}

@@ -15,6 +15,7 @@ function doPost(e) {
     const anfrage = JSON.parse(e.postData.contents);
     const soll = eigenschaft('APP_SCHLUESSEL');
     if (!soll || anfrage.schluessel !== soll) return alsJson({ fehler: 'schluessel' });
+    if (anfrage.labor) return alsJson(laborAntwort(anfrage.labor, anfrage.anfrage || {}));
     return alsJson(anfrage.radio ? radioAbgleich(anfrage.befehle || [], anfrage.radio) : abgleich(anfrage.befehle || []));
   } catch (err) {
     console.error(err);
@@ -390,6 +391,19 @@ function zeileAnhaengen(blatt, kopf, zeile) {
   const datum = function (k) { return k === 'Datum' || k === 'Reaktion geprüft am'; }, zahl = function (k) { return k === 'Nr.' || k === 'Score'; };
   ziel.setNumberFormats([kopf.map(function (k) { return datum(k) ? 'yyyy-mm-dd' : zahl(k) ? 'General' : '@'; })]);
   ziel.setValues([kopf.map(function (k) { return zeile[k] === undefined || zeile[k] === null ? '' : zeile[k]; })]);
+}
+
+// ---------- Labor ----------
+/** Jedes Experiment darf eine eigene Funktion labor_<id> haben (Datei „Labor“). Fehler bleiben beim Experiment. */
+function laborAntwort(id, anfrage) {
+  const f = /^[a-z0-9-]+$/.test(id) ? globalThis['labor_' + id.replace(/-/g, '_')] : null;
+  if (typeof f !== 'function') return { fehler: 'labor', text: 'Das Google-Skript kennt dieses Experiment noch nicht.' };
+  try {
+    return { labor: f(anfrage) || {} };
+  } catch (err) {
+    console.error(err);
+    return { fehler: 'labor', text: String(err.message || err).slice(0, 300) };
+  }
 }
 
 // ---------- Hilfen ----------
