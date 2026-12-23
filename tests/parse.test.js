@@ -31,6 +31,18 @@ const F = [
  ['Kündigung bis zum 5. Jan', 'Kündigung', '2027-01-05', null, true],
  ['Zeit bis zur Probe nutzen', 'Zeit bis zur Probe nutzen', null, null],
  ['jeden Montag 19 Uhr Bandprobe', 'Bandprobe', null, '19:00', false, 'every monday'],
+ // Aus der unabhängigen Prüfung vom 23.12.2026
+ ['Zahnarzt 10.30 Uhr', 'Zahnarzt', '2026-12-14', '10:30'],
+ ['Zahnarzt 21.12. 10.30 Uhr', 'Zahnarzt', '2026-12-21', '10:30'],
+ ['Milch 1.5 l kaufen', 'Milch 1.5 l kaufen', null, null],
+ ['Arzt 30.2.', 'Arzt 30.2.', null, null],
+ ['Rechnung 25 Uhr', 'Rechnung 25 Uhr', null, null],
+ ['Samstag 26.12. Kino', 'Kino', '2026-12-26', null],
+ ['Samstag, den 2. Januar Kino', 'Kino', '2027-01-02', null],
+ ['in drei Tagen Paket holen', 'Paket holen', '2026-12-17', null],
+ ['in einer Woche Paket holen', 'Paket holen', '2026-12-21', null],
+ ['Zahnarzt 21.12 um 9', 'Zahnarzt', '2026-12-21', '09:00'],
+ ['Kurs 3.1.27 18.15', 'Kurs', '2027-01-03', '18:15'],
 ];
 let fail = 0;
 for (const [ein, titel, datum, zeit, bis = false, serie = null] of F) {

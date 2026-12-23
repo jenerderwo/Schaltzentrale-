@@ -32,6 +32,7 @@ function abgleich(befehle) {
   const beginn = Date.now();
   const antwort = {
     ergebnisse: befehle.length ? befehleAusfuehren(befehle) : {},
+    fassung: 2, // sagt der App, welche Befehle dieses Skript kennt
     kacheln: EINSTELLUNGEN.kacheln,
     heuteSeite: EINSTELLUNGEN.heuteSeite,
     orte: EINSTELLUNGEN.orte,
@@ -155,6 +156,7 @@ function alsTodoistBefehl(b) {
     return { type: 'item_add', uuid: b.uuid, temp_id: b.uuid, args: args };
   }
   if (b.art === 'erledigt') return { type: 'item_close', uuid: b.uuid, args: { id: b.id } };
+  if (b.art === 'oeffnen') return { type: 'item_uncomplete', uuid: b.uuid, args: { id: b.id } };
   if (b.art === 'verschieben') {
     const due = { date: b.faellig.length > 10 ? b.faellig + ':00' : b.faellig };
     const alt = todoist('/tasks/' + encodeURIComponent(b.id)).due;
@@ -175,7 +177,17 @@ const EIGENE_BEFEHLE = {
     const t = terminFinden(b.termin);
     t.setDescription(setzeZeile(t.getDescription() || '', b.zeile, b.angabe));
   },
-  tag: function (b) { merken('TAG:' + b.datum, b.angabe); },
+  // Nur die Änderung einmischen: Ein anderes Gerät kann inzwischen etwas eingetragen haben.
+  tag: function (b) { tagMischen(b.datum, function (alt) { return Object.assign(alt, b.angabe); }); },
+  routine: function (b) {
+    tagMischen(b.datum, function (alt) {
+      alt.erledigt = (alt.erledigt || []).filter(function (k) { return k !== b.key; });
+      if (b.erledigt) alt.erledigt.push(b.key);
+      alt.aufgaben = Object.assign({}, alt.aufgaben);
+      alt.aufgaben[b.key] = b.erledigt ? b.aufgabe : '';
+      return alt;
+    });
+  },
   standard: function (b) {
     const w = b.weg;
     merken('STD:' + [w.von, w.nach, w.beginn, w.nachEnde].join('|'), w);
@@ -258,6 +270,16 @@ function hinweiseLesen() {
 // TAG:<Datum> Tagesangaben · STD:<Strecke> gemerkte Standardwege · HINWEIS:<Schlüssel> weggeklickt am
 function merken(name, wert) {
   PropertiesService.getScriptProperties().setProperty(name, JSON.stringify(wert));
+}
+
+function tagMischen(datum, aendern) {
+  const sperre = LockService.getScriptLock();
+  sperre.waitLock(10000);
+  try {
+    merken('TAG:' + datum, aendern(JSON.parse(eigenschaft('TAG:' + datum) || '{}')));
+  } finally {
+    sperre.releaseLock();
+  }
 }
 
 function speicherLesen() {

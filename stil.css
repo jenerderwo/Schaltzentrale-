@@ -186,3 +186,4 @@ button.tile{font:inherit;color:inherit;text-align:left;cursor:pointer}
 .laborKarte>button{all:unset;cursor:pointer;display:block;width:100%;font-size:13px;font-weight:700;color:var(--soft);min-height:28px}
 .laborKarte>button:focus-visible{outline:2px solid var(--clay);outline-offset:2px;border-radius:6px}
 input[type=checkbox]{accent-color:var(--clay)}
+.what,.sub,.empty,.hinweise span,.tile b,.tile span{overflow-wrap:anywhere}

@@ -1,0 +1,6 @@
+.funde{list-style:none;margin:0;padding:0}
+.funde .karte{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.klein{background:none;border:0;padding:0;min-height:44px;font-size:14px;font-weight:600;color:var(--soft)}
+summary{min-height:48px;display:flex;align-items:center;margin-top:12px;font-weight:700;color:var(--soft);cursor:pointer}
+label{display:flex;align-items:center;gap:12px;min-height:48px;margin:0;color:var(--ink);font-weight:500;font-size:15px}
+label input{flex:none}

@@ -7,6 +7,8 @@ function teil(w){ w=w.toLowerCase().replace('ü','ue'); if(/^frueh/.test(w))retu
 const MONATE = ['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
 const MON = '(' + MONATE.join('|') + '|jan|feb|mär|apr|jun|jul|aug|sep|sept|okt|nov|dez)\\.?';
 const monIdx = w => { w = w.toLowerCase().replace('.', ''); const i = MONATE.indexOf(w); return i >= 0 ? i : MONATE.findIndex(x => x.startsWith(w.slice(0, 3))); };
+const ZAHL = ['', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn'];
+const EINHEIT = '(?:l|liter|kg|g|gramm|m|cm|mm|km|h|std|stunden|min|minuten|euro|€|%|x|mal|zoll|fach)';
 export const p2 = n => String(n).padStart(2,'0');
 export const ymd = d => d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 export function parse(input, heute = new Date()){
@@ -14,9 +16,15 @@ export function parse(input, heute = new Date()){
   const base = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate());
   let datum=null, zeit=null, serie=null, tz=null, bis=false;
   const weg = re => { let m=null; s = s.replace(re, (...a)=>{ m=a; return ' '; }); return m; };
+  /** Nur herausnehmen, wenn die Angabe gültig ist; „30.2.“ oder „25 Uhr“ bleiben sonst sichtbar im Titel stehen. */
+  const wegWenn = (re, gut) => { const m = re.exec(s); return m && gut(m) ? weg(re) : null; };
   const plus = n => { const d=new Date(base); d.setDate(d.getDate()+n); return d; };
   const tagIdx = w => TAGE.indexOf(w.toLowerCase());
   let m;
+  // „10.30 Uhr“ ist eine Uhrzeit, kein Datum
+  if ((m = wegWenn(/\s(?:um |ab |gegen )?(\d{1,2})\.(\d{2}) uhr(?=\s)/i, m => +m[1] < 24 && +m[2] < 60))) zeit = p2(m[1]) + ':' + m[2];
+  // „Samstag 26.12.“: das Datum zählt, der Wochentag ist nur eine Zugabe
+  s = s.replace(new RegExp('\\s(?:am )?(?:' + TAGE.join('|') + '),? (?=(?:am |den |dem )?\\d{1,2}\\. ?(?:\\d{1,2}\\.|' + MON + '))', 'i'), ' ');
   // Serien
   if ((m = weg(/\s(jeden tag|täglich)\s/i))) serie = 'every day';
   else if ((m = weg(/\s(werktags|jeden werktag)\s/i))) serie = 'every weekday';
@@ -44,20 +52,25 @@ export function parse(input, heute = new Date()){
     else if ((m = weg(new RegExp('\\sheute ?' + TZ + '\\s','i')))) { datum = base; tz = teil(m[1]); }
     else if ((m = weg(/\s(heute)\s/i))) datum = base;
     else if ((m = weg(/\s(morgen)\s/i))) datum = plus(1);
-    else if ((m = weg(/\sin (einem|einer|\d+) (tag|tagen|woche|wochen)\s/i))) { const n = /\d/.test(m[1]) ? +m[1] : 1; datum = plus(/woch/i.test(m[2]) ? 7*n : n); }
+    else if ((m = weg(/\sin (einem|einer|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|\d+) (tag|tagen|woche|wochen)\s/i))) { const n = /\d/.test(m[1]) ? +m[1] : Math.max(1, ZAHL.indexOf(m[1].toLowerCase())); datum = plus(/woch/i.test(m[2]) ? 7*n : n); }
     else if ((m = weg(new RegExp('\\s(?:am |nächsten |nächste |kommenden |diesen )?(' + TAGE.join('|') + ')(' + TZ + ')?\\s','i')))) {
       const ziel = tagIdx(m[1]); let n = (ziel - base.getDay() + 7) % 7; if (n === 0) n = 7; datum = plus(n); if (m[2]) tz = teil(m[2]);
     }
-    else if ((m = weg(/\s(?:am )?(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?(?=\s)/))) {
-      let y = m[3] ? +m[3] : base.getFullYear(); if (y < 100) y += 2000;
-      let d = new Date(y, +m[2]-1, +m[1]); if (!m[3] && d < base) d = new Date(y+1, +m[2]-1, +m[1]);
-      if (d.getMonth() === +m[2]-1) datum = d;
+    else {
+      const lies = m => {
+        let y = m[3] ? +m[3] : base.getFullYear(); if (y < 100) y += 2000;
+        let d = new Date(y, +m[2]-1, +m[1]); if (!m[3] && d < base) d = new Date(y+1, +m[2]-1, +m[1]);
+        return d.getMonth() === +m[2]-1 && d.getDate() === +m[1] ? d : null;
+      };
+      // „1.5 l“ ist eine Menge
+      if ((m = wegWenn(new RegExp('\\s(?:am )?(\\d{1,2})\\.(\\d{1,2})(?:\\.(\\d{4}|\\d{2})?)?(?=\\s)(?! ' + EINHEIT + '\\s)', 'i'), lies))) datum = lies(m);
     }
   }
   // Uhrzeit
-  if ((m = weg(/\s(?:um |ab |gegen )?(\d{1,2})[:.](\d{2})(?: uhr)?(?=\s)/i)) && +m[1] < 24 && +m[2] < 60) zeit = p2(m[1]) + ':' + m[2];
-  else if ((m = weg(/\s(?:um |ab |gegen )?(\d{1,2}) uhr(?=\s)/i)) && +m[1] < 24) zeit = p2(m[1]) + ':00';
-  else if ((m = weg(/\s(?:um|gegen) (\d{1,2})(?=\s)/i)) && +m[1] < 24) zeit = p2(m[1]) + ':00';
+  if (zeit) { /* oben schon erkannt */ }
+  else if ((m = wegWenn(new RegExp('\\s(?:um |ab |gegen )?(\\d{1,2})[:.](\\d{2})(?: uhr)?(?=\\s)(?! ' + EINHEIT + '\\s)', 'i'), m => +m[1] < 24 && +m[2] < 60))) zeit = p2(m[1]) + ':' + m[2];
+  else if ((m = wegWenn(/\s(?:um |ab |gegen )?(\d{1,2}) uhr(?=\s)/i, m => +m[1] < 24))) zeit = p2(m[1]) + ':00';
+  else if ((m = wegWenn(/\s(?:um|gegen) (\d{1,2})(?=\s)/i, m => +m[1] < 24))) zeit = p2(m[1]) + ':00';
   // Tageszeit allein („Abend“, „am Abend“, „abends“)
   if (!tz && (m = weg(new RegExp('\\s(?:am |zum )?' + TZ + '\\s','i')))) tz = teil(m[1]);
   if (!tz && (m = weg(/\s(?:am )?(abend|morgen früh)\s/i))) tz = teil(m[1].split(' ').pop());

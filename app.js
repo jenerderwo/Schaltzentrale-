@@ -1,10 +1,11 @@
 // Darstellung und Bedienung. Logik liegt in logik/, Netz und Speicher in dienst.js.
 import { parse, dueString } from './logik/parse.js';
-import { gruppieren, kurzDatum, neueFaelligkeit, tagPlus, wann, wannText } from './logik/aufgaben.js';
+import { gruppieren, kurzDatum, neueFaelligkeit, routineZu, tagPlus, wann, wannText } from './logik/aufgaben.js';
 import { dauer, hm, tagesplan, zeitleiste } from './logik/tag.js';
 import { alsStandard, eingetragen, heimLohnt, schreibeWeg, standardFuer, wegId, ZUHAUSE } from './logik/wege.js';
 import { erstelleAbgleich } from './logik/abgleich.js';
 import * as dienst from './dienst.js';
+
 
 const FRIST = 5000;          // so lange geht „Rückgängig“ (ms)
 const ABGLEICH_ALLE = 120000;
@@ -65,6 +66,7 @@ let toastT;
 function toast(text, undo) {
   clearTimeout(toastT);
   const el = $('toast');
+  (document.querySelector('dialog[open]') || document.body).append(el); // hinter einem offenen Fenster wäre „Rückgängig“ nicht erreichbar
   el.innerHTML = `<span>${esc(text)}</span>` + (undo ? '<button type="button">Rückgängig</button>' : '');
   el.hidden = false;
   if (undo) el.querySelector('button').onclick = () => { el.hidden = true; undo(); };
@@ -81,14 +83,23 @@ const FEHLER = {
   intern: 'Im Google-Skript ist ein Fehler aufgetreten. Änderungen werden gemerkt.'
 };
 const uhrzeit = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: 'numeric', minute: '2-digit' });
-const abgleich = erstelleAbgleich({ stand: dienst.standLesen(), speichere: dienst.standSpeichern, sende: dienst.sende, geaendert: () => zeichne(), melde: t => toast(t) });
+let voll = false;
+function standSichern(s) {
+  if (dienst.standSpeichern(s)) { voll = false; return; }
+  if (!voll) setTimeout(() => toast('Der Speicher auf diesem Gerät ist voll. Änderungen gehen verloren, wenn du die App ohne Netz schließt.'), FRIST);
+  voll = true;
+}
+const abgleich = erstelleAbgleich({ stand: dienst.standLesen(), speichere: standSichern, sende: dienst.sende, geaendert: () => zeichne(), melde: t => toast(t) });
 const holen = () => { if (dienst.verbindung()) abgleich.abgleichen(); };
 
 /** Ein Handgriff von David, auch wenn er aus mehreren Befehlen besteht: gemeinsam rückgängig zu machen. */
 function aendern(befehle, text) {
   const liste = [befehle].flat().map(b => ({ uuid: crypto.randomUUID(), ...b }));
   for (const b of liste) abgleich.befehl(b, FRIST);
-  toast(text, () => { for (const b of liste) abgleich.zurueck(b.uuid); });
+  toast(text, () => {
+    for (const b of liste) abgleich.zurueck(b.uuid);
+    if ($('wege').open) naechsterWeg();
+  });
   setTimeout(holen, FRIST + 50);
 }
 
@@ -100,7 +111,7 @@ const bezug = t => ({ id: t.id, beginn: t.beginn, kalender: t.kalender });
 /** Ausfall, Routinen und Wege gehen erst, wenn das Google-Skript auf dem neuen Stand ist. */
 const kannAendern = () => !!abgleich.stand.standards;
 /** Aufgabe in Todoist, die zu diesem Routine-Termin gehört (Kalender-ID in der Beschreibung). */
-const routineAufgabe = (s, key) => (s.routinen || []).find(r => r.text.includes(key.split('|')[0].split('@')[0]));
+const routineAufgabe = (s, key, datum) => routineZu(s.routinen, key.split('|')[0], datum);
 
 function knoepfe(z) {
   if (!kannAendern()) return '';
@@ -160,10 +171,17 @@ function zeileTun(was, k) {
   if (was === 'weg') wegeOeffnen(heute, k);
   if (was === 'faelltaus' && t) aendern({ art: 'faelltaus', termin: bezug(t) }, `„${t.titel}“ fällt aus`);
   if (was === 'routine' && t) {
-    const s = abgleich.sicht(), angabe = s.tage?.[heute] || {}, bisher = angabe.erledigt || [], war = bisher.includes(k), aufgabe = routineAufgabe(s, k);
+    const s = abgleich.sicht(), angabe = s.tage?.[heute] || {}, bisher = angabe.erledigt || [], war = bisher.includes(k), aufgabe = routineAufgabe(s, k, heute);
+    if (abgleich.stand.fassung >= 2) {
+      // Das Skript mischt die Änderung ein und kann die Aufgabe in Todoist auch wieder öffnen.
+      const id = war ? angabe.aufgaben?.[k] : aufgabe?.id;
+      const befehle = [{ art: 'routine', datum: heute, key: k, erledigt: !war, aufgabe: id || '' }];
+      if (id) befehle.push({ art: war ? 'oeffnen' : 'erledigt', id });
+      return aendern(befehle, war ? `„${t.titel}“ wieder offen` : `„${t.titel}“ erledigt`);
+    }
     const befehle = [{ art: 'tag', datum: heute, angabe: { ...angabe, erledigt: war ? bisher.filter(x => x !== k) : [...bisher, k] } }];
     if (aufgabe && !war) befehle.push({ art: 'erledigt', id: aufgabe.id });
-    aendern(befehle, war ? `„${t.titel}“ wieder offen` : `„${t.titel}“ erledigt`);
+    aendern(befehle, war ? `„${t.titel}“ in der App wieder offen, in Todoist bleibt es erledigt` : `„${t.titel}“ erledigt`);
   }
 }
 function zeileTippen(e) {
@@ -179,9 +197,11 @@ $('tl').addEventListener('click', zeileTippen);
 $('tl').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-det]')) zeileTippen(e); });
 
 // ---------- Wege klären ----------
+let wegeSeit = 0; // Ein Doppeltipp darf nicht schon den nächsten Weg treffen.
+const zuSchnell = () => Date.now() - wegeSeit < 400;
 let wegeTag = '', weg = null; // Tag im Dialog und der Weg, der gerade gezeigt wird
 const tagesangabe = () => abgleich.sicht().tage?.[wegeTag] || {};
-const tagMerken = (neu, text) => aendern({ art: 'tag', datum: wegeTag, angabe: { ...tagesangabe(), ...neu } }, text);
+const tagMerken = (neu, text) => aendern({ art: 'tag', datum: wegeTag, angabe: abgleich.stand.fassung >= 2 ? neu : { ...tagesangabe(), ...neu } }, text);
 function wegeOeffnen(datum, id) {
   wegeTag = datum;
   const w = id && planFuer(abgleich.sicht(), datum).wege.find(x => wegId(x) === id);
@@ -211,6 +231,7 @@ function zeigeWeg(w) {
   const { standards = [] } = abgleich.sicht(), fest = eingetragen(w), standard = standardFuer(w, standards);
   const r = fest && !fest.skip && !fest.kein ? fest : standard || {}, heim = heimLohnt(w, standards);
   const zeiten = [w.herkunft && `${w.herkunft.titel} endet um ${hm(w.herkunft.bis)}`, w.ziel && `${w.ziel.titel} beginnt um ${hm(w.ziel.von)}`].filter(Boolean).join(', ');
+  wegeSeit = Date.now();
   wegeTitel(`${w.von} → ${w.nach}`);
   $('wegeInhalt').innerHTML = `<p class="note">${esc(zeiten)}.${!fest && standard ? ' Dein Standardweg ist schon eingetragen.' : ''}</p>
    ${heim ? `<button class="btn leise breit" type="button" data-w="heim">Zwischendurch nach Hause (${dauer(heim.zuhause)} dort)</button>` : ''}
@@ -228,8 +249,10 @@ function wegSpeichern(r, merken) {
   aendern(befehle, `${weg.von} → ${weg.nach}: ${schreibeWeg(r)}`);
   naechsterWeg();
 }
+$('wege').addEventListener('close', () => document.body.append($('toast')));
 $('wege').addEventListener('submit', e => {
   e.preventDefault();
+  if (zuSchnell()) return;
   if (e.target.dataset.form === 'tag') {
     const { zuhause = [] } = tagesangabe();
     tagMerken({ start: $('tagStart').value.trim() || ZUHAUSE, ende: $('tagEnde').value.trim() || ZUHAUSE, zuhause: $('heimBleibt')?.checked ? zuhause : [] }, 'Start und Ende gemerkt');
@@ -241,7 +264,7 @@ $('wege').addEventListener('submit', e => {
 });
 $('wege').addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b || (b.dataset.w && zuSchnell())) return;
   if (b.dataset.ort) $(b.dataset.fuer).value = b.dataset.ort;
   if (b.dataset.weg) zeigeWeg(planFuer(abgleich.sicht(), wegeTag).wege.find(w => wegId(w) === b.dataset.weg));
   if (b.dataset.w === 'tag') zeigeTagesangabe();
@@ -355,10 +378,15 @@ function zeichneStatus() {
   if (!$('heuteSeite').hidden) $('heuteLink').href = s.heuteSeite;
 }
 let labor = null;
-function zeichne() { zeichneTag(); zeichneAufgaben(); zeichneStatus(); labor?.geaendert(); }
+/** Unerwartete Daten dürfen einen Teil leer lassen, aber nie die App anhalten: Der nächste Abgleich heilt sie wieder. */
+function zeichne() {
+  for (const tun of [zeichneTag, zeichneAufgaben, zeichneStatus, () => labor?.geaendert()]) try { tun(); } catch (e) { console.error(e); }
+}
 
 // ---------- Verbindung ----------
 function verbindenOeffnen(v = dienst.verbindung()) {
+  const bisher = dienst.verbindung();
+  $('verbindenWarnung').hidden = !bisher || !v || v.adresse === bisher.adresse;
   $('adresse').value = v?.adresse || ''; $('schluessel').value = v?.schluessel || ''; $('verbindenMeldung').textContent = '';
   if (!$('verbinden').open) $('verbinden').showModal();
 }

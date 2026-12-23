@@ -4,7 +4,7 @@ import { anwenden } from './befehle.js';
 
 // Diese Felder übernimmt die App unverändert aus der Antwort, sofern sie da sind.
 // Das Radio nutzt denselben Abgleich mit eigenen Feldern und Befehlen (radio.js).
-const FELDER = ['aufgaben', 'routinen', 'termine', 'tage', 'standards', 'hinweise', 'hinweiseWeg', 'orte', 'startorte', 'kacheln', 'heuteSeite'];
+const FELDER = ['fassung', 'aufgaben', 'routinen', 'termine', 'tage', 'standards', 'hinweise', 'hinweiseWeg', 'orte', 'startorte', 'kacheln', 'heuteSeite'];
 
 /**
  * sende(befehle) → Antwort des Google-Skripts oder Error mit .art
@@ -13,6 +13,7 @@ const FELDER = ['aufgaben', 'routinen', 'termine', 'tage', 'standards', 'hinweis
  */
 export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, jetzt = Date.now, wirkung = anwenden, felder = FELDER, kern = 'aufgaben' }) {
   const s = { termineFehler: false, zeit: 0, dauer: 0, befehle: [], ...stand };
+  if (!Array.isArray(s.befehle)) s.befehle = [];
   let laeuft = null, fehler = '';
   const fertig = () => { speichere(s); geaendert(); };
 

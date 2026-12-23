@@ -45,3 +45,14 @@ export function gruppieren(aufgaben, jetzt = new Date()) {
   }
   return g;
 }
+/**
+ * Offene Aufgabe zu einem Routine-Termin. In der Beschreibung steht „[Kalender-ID: …]“; bei Serien haben alle Tage
+ * dieselbe Kennung (manchmal mit angehängtem „_Datum“), deshalb muss auch die Fälligkeit der Tag des Termins sein.
+ */
+export function routineZu(routinen, terminId, datum) {
+  const kern = terminId.split('@')[0];
+  return (routinen || []).find(r => {
+    const id = /\[Kalender-ID:\s*([^\]\s@]+)/.exec(r.text || '')?.[1];
+    return r.faellig?.slice(0, 10) === datum && id && (id === kern || id.startsWith(kern + '_'));
+  });
+}

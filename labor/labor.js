@@ -46,6 +46,7 @@ export function starteLabor(app) {
     laufend.set(ort, eintrag);
     try {
       const { default: modul } = await import(`./${id}/modul.js`);
+      z.erlaube(modul.hosts);
       if (!modul[teil]) { laufend.delete(ort); return false; }
       const inhalt = await flaeche(huelle, `labor/${id}`, modul.stil);
       if (laufend.get(ort) !== eintrag) return false; // inzwischen geschlossen
@@ -113,7 +114,7 @@ export function starteLabor(app) {
         return teil.length ? `<h2>${titel}</h2><ul class="list">${teil.map(x => `<li class="versuch"><label class="haken"><input type="checkbox" data-schalter="${x.id}"${an.has(x.id) ? ' checked' : ''}><span><b>${esc(x.name)}</b><span class="sub">${esc(x.kurz)}</span>${fehler[x.id] ? `<span class="sub fehler">Fehler: ${esc(fehler[x.id])}</span>` : ''}</span></label>${an.has(x.id) ? `<button type="button" class="btn leise" data-labor="${x.id}">Öffnen</button>` : ''}</li>`).join('')}</ul>` : '';
       }).join('');
   }
-  async function zeichneKarten() {
+  function zeichneKarten() {
     for (const [ort] of laufend) if (ort.startsWith('karte:')) beende(ort);
     $('laborKarten').replaceChildren();
     for (const x of EXPERIMENTE.filter(x => x.karte && an.has(x.id))) {
@@ -121,7 +122,8 @@ export function starteLabor(app) {
       const knopf = Object.assign(document.createElement('button'), { type: 'button', textContent: x.name });
       knopf.dataset.labor = x.id;
       huelle.append(knopf, innen); $('laborKarten').append(huelle);
-      if (!await starte(x.id, 'karte', innen)) huelle.remove(); // Karte kaputt: weglassen, „Heute“ bleibt unberührt
+      // Nicht aufeinander warten: Eine Karte, die hängt, hält die übrigen nicht auf. Kaputte fallen weg.
+      starte(x.id, 'karte', innen).then(gut => { if (!gut) huelle.remove(); });
     }
   }
   document.addEventListener('click', e => { const id = e.target.closest('[data-labor]')?.dataset.labor; if (id && zu(id)) oeffne(id); });

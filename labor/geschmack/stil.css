@@ -1,0 +1,16 @@
+.wahl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.wahl button{min-height:44px;border-radius:12px;border:1px solid var(--hair);background:var(--wash);font-weight:600;font-size:14.5px}
+.wahl button[aria-pressed=true]{background:var(--claywash);border-color:var(--clay);color:var(--clay)}
+.zwei{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.zwei .karte{margin:0}
+.zwei h3{margin-top:0}
+.zwei ul{margin:0;padding-left:18px}
+svg{display:block;width:100%;max-width:560px}
+svg text{font-size:11px;text-anchor:middle}
+svg .leise{fill:var(--soft)}
+.alle{fill:var(--hair)}
+.likes{fill:var(--clay)}
+.song{display:block;text-decoration:none;min-height:44px;padding:4px 0}
+.song .sub{display:block}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:700;color:var(--soft);min-height:44px;display:flex;align-items:center}

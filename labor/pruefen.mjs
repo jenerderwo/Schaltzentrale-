@@ -15,7 +15,7 @@ const hosts = [...(/hosts:\s*\[([^\]]*)\]/.exec(modulText)?.[1] || '').matchAll(
 for (const h of hosts) soll(/^https:\/\/[\w.-]+$/.test(h), `hosts: „${h}“ muss wie https://name.de aussehen`);
 const VERBOTEN = {
   '.js': [[/\blocalStorage\b|\bsessionStorage\b|document\.cookie/, 'Speicher nur über w.speicher'], [/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon/, 'Netz nur über w.hole oder w.skript'],
-    [/document\.(getElementById|querySelector|body)/, 'nur in der eigenen Fläche suchen (flaeche.querySelector)'], [/\beval\(|new Function/, 'eval ist gesperrt'], [/\b(alert|confirm|prompt)\(/, 'keine Browser-Fenster, dafür w.melde'], [/ style=|\son\w+="/, 'style="…" und onclick="…" im HTML sind durch die Sicherheitsregel der App gesperrt: Klassen, element.style oder addEventListener nehmen']],
+    [/document\.(getElementById|querySelector|body)/, 'nur in der eigenen Fläche suchen (flaeche.querySelector)'], [/import\s*\(/, 'kein dynamisches import()'], [/['"][./]*(dienst|spotify|app|radio|sw)\.js['"]/, 'die Kerndateien der App sind tabu, alles läuft über w'], [/\beval\(|new Function/, 'eval ist gesperrt'], [/\b(alert|confirm|prompt)\(/, 'keine Browser-Fenster, dafür w.melde'], [/ style=|\son\w+="/, 'style="…" und onclick="…" im HTML sind durch die Sicherheitsregel der App gesperrt: Klassen, element.style oder addEventListener nehmen']],
   '.css': [[/@import|url\(\s*['"]?https?:/, 'keine fremden Stile oder Schriften']]
 };
 const ohneKommentar = d => fs.readFileSync(path.join(ordner, d), 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '');

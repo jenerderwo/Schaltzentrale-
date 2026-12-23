@@ -2,6 +2,7 @@
 import { lies, schreib } from '../dienst.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const GESAMT = 1500000; // alle Experimente zusammen; der Browser gibt der ganzen App nur etwa 5 MB
 const GRENZE = 200000; // Zeichen je Eintrag, damit ein Experiment den Speicher der App nicht füllt
 const einfrieren = o => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(einfrieren); } return o; };
 
@@ -25,6 +26,8 @@ export function speicherFuer(id) {
       const text = JSON.stringify(wert);
       if (text.length > GRENZE) throw new Error('Zu viele Daten für diesen Speicher.');
       if (text === localStorage.getItem(k(name))) return;
+      const belegt = Object.keys(localStorage).reduce((n, x) => n + (x.startsWith(VORNE) && x !== k(name) ? localStorage.getItem(x).length : 0), 0);
+      if (belegt + text.length > GESAMT) throw new Error('Der Speicher für Experimente ist voll.');
       schreib(k(name), wert); gemerkt(name);
     },
     loesche(name) { if (localStorage.getItem(k(name)) !== null) { localStorage.removeItem(k(name)); gemerkt(name); } },
@@ -38,6 +41,9 @@ export function speicherFuer(id) {
  */
 export function werkzeugFuer(id, app, start = {}) {
   const ende = new AbortController(), zuhoerer = new Set();
+  // Gerade erst angelegt: Todoist kennt sie noch nicht und würde die Änderung ablehnen.
+  const gespeichert = a => { const gut = !!a?.id && !a.wartet && !String(a.id).startsWith('neu:'); if (!gut) w.melde('Die Aufgabe wird noch gespeichert. Versuch es gleich noch einmal.'); return gut; };
+  let hosts = [];
   const w = {
     id, esc, start, ende: ende.signal, speicher: speicherFuer(id),
     /** Schreibgeschützte Kopie des Stands */
@@ -46,12 +52,17 @@ export function werkzeugFuer(id, app, start = {}) {
     melde: (text, zurueck) => app.melde(String(text).slice(0, 200), zurueck),
     schliessen: () => app.schliessen(),
     aufgabe: {
-      neu: ({ inhalt, dueString = '', faellig = '', notiz = '' }) => { if (inhalt?.trim()) app.aendern({ art: 'neu', inhalt: inhalt.trim(), notiz, dueString, faellig, serie: false }, `Angelegt: ${inhalt.trim()}`); },
-      erledigt: (aufgabe, text) => app.aendern({ art: 'erledigt', id: aufgabe.id }, text || `„${aufgabe.inhalt}“ erledigt`),
-      verschieben: (aufgabe, faellig, text) => app.aendern({ art: 'verschieben', id: aufgabe.id, faellig }, text || `„${aufgabe.inhalt}“ verschoben`)
+      /** Eine Aufgabe oder eine Liste davon, gemeinsam zurückzunehmen */
+      neu(angaben) {
+        const liste = [angaben].flat().filter(a => a?.inhalt?.trim()).slice(0, 20);
+        if (liste.length) app.aendern(liste.map(({ inhalt, dueString = '', faellig = '', notiz = '', serie = false }) => ({ art: 'neu', inhalt: inhalt.trim(), notiz, dueString, faellig, serie: !!serie })), liste.length > 1 ? `${liste.length} Aufgaben angelegt` : `Angelegt: ${liste[0].inhalt.trim()}`);
+      },
+      erledigt: (aufgabe, text) => { if (gespeichert(aufgabe)) app.aendern({ art: 'erledigt', id: aufgabe.id }, text || `„${aufgabe.inhalt}“ erledigt`); },
+      verschieben: (aufgabe, faellig, text) => { if (gespeichert(aufgabe)) app.aendern({ art: 'verschieben', id: aufgabe.id, faellig }, text || `„${aufgabe.inhalt}“ verschoben`); }
     },
     /** Öffentliche Quelle abfragen (JSON). Die Adresse muss in modul.js unter hosts stehen. */
     async hole(url, { frist = 15000 } = {}) {
+      if (!hosts.includes(new URL(url).origin)) throw new Error('Diese Adresse ist nicht angemeldet: ' + new URL(url).origin);
       const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.any([ende.signal, AbortSignal.timeout(frist)]) });
       if (!r.ok) throw new Error('Antwort ' + r.status);
       return r.json();
@@ -60,6 +71,7 @@ export function werkzeugFuer(id, app, start = {}) {
   };
   return {
     werkzeug: w,
+    erlaube(liste) { hosts = liste || []; },
     geaendert() { for (const tun of zuhoerer) try { tun(); } catch (e) { console.error(`Labor ${id}:`, e); } },
     beenden() { zuhoerer.clear(); ende.abort(); }
   };

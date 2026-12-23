@@ -1,0 +1,8 @@
+.strecke{font-family:"Fraunces",Georgia,serif;font-size:22px;line-height:1.2;margin:2px 0 12px;overflow-wrap:anywhere}
+.karte .btn.breit{margin-top:10px}
+.klein{background:none;border:0;padding:0;min-height:44px;font-size:14px;font-weight:600;color:var(--soft)}
+.zeile{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.zeile .sub{display:block}
+.zeile .btn{flex:none}
+.paar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+summary{min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--soft);cursor:pointer}

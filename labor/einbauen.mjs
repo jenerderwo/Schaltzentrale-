@@ -7,7 +7,7 @@ import path from 'node:path';
 const [quelle, bereich] = process.argv.slice(2), id = path.basename(quelle), ziel = 'labor/' + id;
 if (path.resolve(quelle) !== path.resolve(ziel)) {
   fs.rmSync(ziel, { recursive: true, force: true });
-  fs.cpSync(quelle, ziel, { recursive: true, filter: f => !/STATUS\.md$|skript\.gs$|node_modules/.test(f) });
+  fs.cpSync(quelle, ziel, { recursive: true, filter: f => !/STATUS\.md$|node_modules/.test(f) });
 }
 const pruefung = spawnSync('node', ['labor/pruefen.mjs', id], { stdio: 'inherit' });
 if (pruefung.status) process.exit(1);

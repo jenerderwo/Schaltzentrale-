@@ -7,7 +7,12 @@ export const gueltigeAdresse = a => /^https:\/\/script\.google\.com\/macros\/s\/
 export const verbindung = () => lies(VERBINDUNG);
 export const verbindungSpeichern = v => schreib(VERBINDUNG, v);
 export const standLesen = () => lies(STAND) || {};
-export const standSpeichern = s => { try { schreib(STAND, s); } catch (e) { console.error(e); } };
+/** Meldet, ob es geklappt hat. Ist der Speicher voll, weichen zuerst die Zwischenspeicher der Experimente. */
+export function standSpeichern(s) {
+  try { schreib(STAND, s); return true; } catch { /* voll */ }
+  for (const k of Object.keys(localStorage)) if (/^labor:[^:]+:_/.test(k)) localStorage.removeItem(k);
+  try { schreib(STAND, s); return true; } catch (e) { console.error(e); return false; }
+}
 // Radio: Hörkatalog-Stand, was gerade läuft, und Davids Schalter. Alles nur auf diesem Gerät.
 export const radioStand = () => lies(RADIO) || {};
 export const radioSpeichern = s => { try { schreib(RADIO, s); } catch (e) { console.error(e); } };
@@ -41,6 +46,8 @@ export async function laborFrage(id, anfrage, v = verbindung()) {
 /** Verbindungsdaten als Link-Anhang (hinter #, geht nie an einen Server) und zurück. */
 export const alsAnhang = v => '#verbinden=' + encodeURIComponent(v.adresse.split('/')[5] + '.' + v.schluessel);
 export function ausAnhang(hash) {
-  const m = /^#verbinden=([\w-]+)\.(\w+)$/.exec(decodeURIComponent(hash));
+  let text = '';
+  try { text = decodeURIComponent(hash); } catch { return null; } // beschädigter Link
+  const m = /^#verbinden=([\w-]+)\.(\w+)$/.exec(text);
   return m && { adresse: `https://script.google.com/macros/s/${m[1]}/exec`, schluessel: m[2] };
 }
