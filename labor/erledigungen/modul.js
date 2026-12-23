@@ -139,7 +139,7 @@ export default {
     if (!w.speicher.lies('_seit')) w.speicher.schreib('_seit', w.daten().heute);
     const zeichne = () => {
       const alle = ablaeufe(w), l = w.speicher.lies('lauf'), an = l && alle.find(x => x.id === l.id), dran = alle.filter(x => x.f.dran);
-      flaeche.innerHTML = an ? `<b>${w.esc(an.name)}</b><div class="sub">Angefangen, hier weitermachen</div>` : dran.length ? `<b>${w.esc(dran[0].name)}</b><div class="sub">${w.esc(L.seitText(dran[0].f.seit, w.daten().heute))}${dran[0].dauer ? `, ${dran[0].dauer} Min.` : ''}${dran.length > 1 ? ` · und ${dran.length - 1} weitere` : ''}</div>` : '<span class="sub">Am Handy ist gerade nichts zu erledigen.</span>';
+      flaeche.innerHTML = an ? `<b>${w.esc(an.name)}</b><div class="sub">Angefangen, hier weitermachen</div>` : dran.length ? `<b>${w.esc(dran[0].name)}</b><div class="sub">${w.esc(L.seitText(dran[0].f.seit, w.daten().heute))}${dran[0].dauer ? `, ${dran[0].dauer} Min.` : ''}${dran.length > 1 ? ` · und ${dran.length - 1} weitere` : ''}</div>` : '';
     };
     w.beiAenderung(zeichne);
     zeichne();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alsText, anteil, endeAus, strecken, wegeZurAuswahl } from './logik.js';
+import { alsText, anteil, endeAus, fuerKarte, strecken, wegeZurAuswahl } from './logik.js';
 const T0 = new Date(2027, 0, 5, 7, 10, 30).getTime();
 const M = (min, i = 0, von = 'A', nach = 'B') => ({ von, nach, start: T0 + i * 864e5, ende: T0 + i * 864e5 + min * 60000 });
 const S = (wegzeit, mehr = {}) => ({ von: 'A', nach: 'B', beginn: '', wegzeit, ...mehr });
@@ -41,6 +41,8 @@ test('Auswahl: der zeitlich nächste Weg zuerst', () => {
   assert.equal(wahl(690), 'Amt→Markt 690 0');
   assert.equal(wahl(1000), 'Markt→Zuhause 780 0');
   assert.equal(wegeZurAuswahl(d, '2027-01-05', 500, ['Zuhause → Amt'])[0].von, 'Amt');
+  const karte = (jetzt, gemessen) => fuerKarte(wegeZurAuswahl(d, '2027-01-05', jetzt, gemessen), jetzt)?.von;
+  assert.deepEqual([karte(500), karte(840), karte(841), karte(700, ['Amt → Markt'])], ['Zuhause', 'Markt', undefined, 'Markt']);
   assert.deepEqual(wegeZurAuswahl({}, '2027-01-05', 1), []);
 });
 test('Sicherung als Text', () => assert.equal(alsText([M(30, 0, 'A;1')]), 'Datum;Start;Minuten;Von;Nach\n2027-01-05;07:10;30;A,1;B'));

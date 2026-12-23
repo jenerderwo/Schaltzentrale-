@@ -99,7 +99,7 @@ export default {
   karte(flaeche, w) {
     const zeige = antwort => {
       const t = antwort && tage(w, antwort)[0];
-      flaeche.innerHTML = `<b>Werkstattluft</b>${t ? `<div>${messungen(w).length ? `${l.urteil(t.innen).kurz}, etwa ${l.de(t.innen, 0)} %` : `Mindestens ${l.de(t.innen, 0)} % Luftfeuchte. Miss einmal nach.`}</div>` : '<div class="sub">Öffnen, um den Ort zu bestimmen.</div>'}`;
+      flaeche.innerHTML = t ? `<b>Werkstattluft</b><div>${messungen(w).length ? `${l.urteil(t.innen).kurz}, etwa ${l.de(t.innen, 0)} %` : `Mindestens ${l.de(t.innen, 0)} % Luftfeuchte. Miss einmal nach.`}</div>` : '';
     };
     zeige(w.speicher.lies('_wetter')?.antwort);
     vorhersage(w).then(a => { if (a) zeige(a); });

@@ -27,7 +27,7 @@ export default {
       // Ohne die Filter fürs Telefonieren, sie schlucken genau die tiefen Töne
       try { neu = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
       catch { zustand = ''; zeichneHoeren(); return w.melde('Das Mikrofon ist nicht freigegeben.'); }
-      if (w.ende.aborted) return neu.getTracks().forEach(t => t.stop());
+      if (w.ende.aborted || document.hidden) { neu.getTracks().forEach(t => t.stop()); zustand = ''; return w.ende.aborted ? undefined : zeichneHoeren(); }
       strom = neu; ton = new AudioContext(); await ton.resume();
       const mess = ton.createAnalyser(); mess.fftSize = LAENGE; mess.smoothingTimeConstant = 0;
       ton.createMediaStreamSource(strom).connect(mess);
@@ -116,6 +116,12 @@ export default {
       const neu = { ...b, [f]: f === 'name' ? t.trim() || 'Brett' : Number.isNaN(l.zahl(t)) ? t : l.zahl(t) };
       sichere(neu); zeile.querySelector('.kopf b').textContent = neu.name; zeile.querySelector('.kurzwerte').innerHTML = kurzwerte(neu); $('.erg').innerHTML = ergebnis(neu, bretter()); if (messung) zeichneHoeren();
     });
+    // App im Hintergrund: Mikrofon sofort aus, schon Gehörtes wird noch ausgewertet
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden || !strom) return;
+      if (aufnahmen.length) return fertig();
+      stopp(); zustand = ''; zeichneHoeren();
+    }, { signal: w.ende });
     w.beiAenderung(() => { if (!flaeche.querySelector('input:focus')) zeichneBretter(); });
     zeichne();
     return stopp;

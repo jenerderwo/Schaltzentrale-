@@ -69,7 +69,7 @@ export default {
   karte(flaeche, w) {
     const zeichne = () => {
       const p = w.speicher.lies('plan'), l = lage(p, w.speicher.lies('_skript')?.bis || '', w.daten().heute), n = p && l === 'geplant' ? imWeg(w.daten().aufgaben, p).length : 0;
-      flaeche.innerHTML = l === 'faellig' ? '<b>Urlaub</b><div class="sub">Abläufe ruhen lassen?</div>' : l === 'an' ? '<span class="sub">Urlaubsmodus ist an.</span>' : l === 'zurueck' ? '<b>Willkommen zurück</b><div class="sub">Liegengebliebenes ansehen</div>' : n ? `<b>Vor dem Urlaub</b><div class="sub">${n} ${n === 1 ? 'Aufgabe fällt' : 'Aufgaben fallen'} in deine freie Zeit</div>` : '<span class="sub">Urlaubsmodus: gerade nichts zu tun.</span>';
+      flaeche.innerHTML = l === 'faellig' ? '<b>Urlaub</b><div class="sub">Abläufe ruhen lassen?</div>' : l === 'an' ? '<span class="sub">Urlaubsmodus ist an.</span>' : l === 'zurueck' ? '<b>Willkommen zurück</b><div class="sub">Liegengebliebenes ansehen</div>' : n ? `<b>Vor dem Urlaub</b><div class="sub">${n} ${n === 1 ? 'Aufgabe fällt' : 'Aufgaben fallen'} in deine freie Zeit</div>` : '';
     };
     w.beiAenderung(zeichne);
     zeichne();

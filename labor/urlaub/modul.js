@@ -222,7 +222,7 @@ export default {
     const zeichne = () => {
       const z = lade(w), zeigen = z.doc && ['vorher', 'morgen', 'los', 'dort'].includes(z.reise.phase) && z.reise.tage <= 14;
       const n = z.listen.reduce((s, l) => s + offen(l).length, 0), weg = zeigen && z.reise.phase !== 'dort' ? amWeg(z.listen, w.daten().termine, z.heute)[0] : null;
-      flaeche.innerHTML = !zeigen ? '<span class="sub">Urlaub: gerade steht keine Reise an.</span>'
+      flaeche.innerHTML = !zeigen ? ''
         : `<b>${w.esc(ziel(z.doc.titel))}</b> · ${z.reise.text}<div class="sub">${z.reise.phase === 'dort' ? 'Gute Zeit!' : weg ? `${wannKurz(weg.tag, z.heute)} mitnehmen: Liste „${w.esc(weg.liste)}“` : n ? `Noch ${n} ${n === 1 ? 'Ding' : 'Dinge'} einzupacken` : 'Alles eingepackt'}</div>`;
     };
     w.beiAenderung(zeichne);

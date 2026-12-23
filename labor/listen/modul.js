@@ -226,7 +226,7 @@ export default {
       const heute = w.daten().heute, alle = L.mitWartenden(w.speicher.lies('_stand')?.eintraege || [], warteliste(w), heute).filter(e => e.liste === 'verkauf' && !L.istBeispiel(e)).map(L.leseArtikel);
       const n = warteliste(w).length, ab = alle.map(a => [a, L.verlaengerbar(a, heute)]).filter(([, r]) => r !== null).sort((a, b) => a[1] - b[1])[0];
       flaeche.innerHTML = n ? `<b>Listen</b><div class="sub">${n === 1 ? 'Eine Änderung ist' : n + ' Änderungen sind'} noch nicht in Todoist.</div>`
-        : ab ? `<b>Anzeige verlängern</b><div class="sub">„${w.esc(ab[0].name)}“ läuft ${ab[1] < 1 ? 'heute' : ab[1] === 1 ? 'morgen' : `in ${ab[1]} Tagen`} ab</div>` : '<span class="sub">Listen: gerade nichts zu tun.</span>';
+        : ab ? `<b>Anzeige verlängern</b><div class="sub">„${w.esc(ab[0].name)}“ läuft ${ab[1] < 1 ? 'heute' : ab[1] === 1 ? 'morgen' : `in ${ab[1]} Tagen`} ab</div>` : '';
     };
     w.beiAenderung(zeichne);
     zeichne(); spaeter(w, () => w.ende.aborted || zeichne()); // Rest von einem früheren Mal, falls die App zu früh beendet wurde

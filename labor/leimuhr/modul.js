@@ -88,7 +88,7 @@ export default {
   karte(flaeche, w) {
     const zeichne = () => {
       const jetzt = Date.now(), liste = l.sortiert(uhren(w), jetzt);
-      flaeche.innerHTML = '<b>Leimuhr</b>' + (liste.slice(0, 2).map(u => { const x = l.lage(u, jetzt); return `<div>${w.esc(u.was)} · ${w.esc(x.stufe.name)} ${x.erreicht ? l.restText(x) : l.uhrText(x.stufe.ende, jetzt).replace(/^(?=\d)/, 'um ')}</div>`; }).join('') || '<div class="sub">Gerade klebt nichts.</div>') + (liste.length > 2 ? `<div class="sub">und ${liste.length - 2} mehr</div>` : '');
+      flaeche.innerHTML = !liste.length ? '' : '<b>Leimuhr</b>' + liste.slice(0, 2).map(u => { const x = l.lage(u, jetzt); return `<div>${w.esc(u.was)} · ${w.esc(x.stufe.name)} ${x.erreicht ? l.restText(x) : l.uhrText(x.stufe.ende, jetzt).replace(/^(?=\d)/, 'um ')}</div>`; }).join('') + (liste.length > 2 ? `<div class="sub">und ${liste.length - 2} mehr</div>` : '');
     };
     w.beiAenderung(zeichne);
     zeichne();

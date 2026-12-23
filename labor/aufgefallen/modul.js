@@ -68,7 +68,7 @@ export default {
   karte(flaeche, w) {
     const zeichne = () => {
       const l = funde(w, false).filter(x => x.schwere > 1);
-      flaeche.innerHTML = l.length ? `${l[0].tag === 'morgen' && !/^Morgen/.test(l[0].text) ? '<b>Morgen:</b> ' : ''}${w.esc(l[0].text)}${l.length > 1 ? ` <span class="sub">und ${l.length - 1} weitere${l.length === 2 ? 's' : ''}</span>` : ''}` : '<span class="sub">Nichts aufgefallen.</span>';
+      flaeche.innerHTML = l.length ? `${l[0].tag === 'morgen' && !/^Morgen/.test(l[0].text) ? '<b>Morgen:</b> ' : ''}${w.esc(l[0].text)}${l.length > 1 ? ` <span class="sub">und ${l.length - 1} weitere${l.length === 2 ? 's' : ''}</span>` : ''}` : ''; // leer: Die App blendet die Karte aus
     };
     w.beiAenderung(zeichne);
     zeichne();

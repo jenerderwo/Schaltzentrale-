@@ -19,8 +19,11 @@ export function wegeZurAuswahl({ termine = [], tage = {}, standards = [], orte =
     return { von: w.von, nach: w.nach, um, geplant: r.wegzeit || 0 };
   });
   const fertig = w => gemessen.includes(w.von + ' → ' + w.nach);
-  return wege.sort((a, b) => fertig(a) - fertig(b) || Math.abs(a.um - jetzt) - Math.abs(b.um - jetzt));
+  return wege.map(w => ({ ...w, fertig: fertig(w) })).sort((a, b) => fertig(a) - fertig(b) || Math.abs(a.um - jetzt) - Math.abs(b.um - jetzt));
 }
+
+/** Weg für die Karte: noch nicht gemessen und höchstens eine Stunde überfällig, sonst null */
+export const fuerKarte = (auswahl, jetzt) => auswahl.find(w => !w.fertig && w.um >= jetzt - 60) || null;
 
 /** Wert, unter dem der Anteil p der Messungen liegt (nächsthöhere echte Messung) */
 export function anteil(werte, p) {

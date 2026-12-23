@@ -16,6 +16,7 @@ export function parse(input, heute = new Date()){
   let s = ' ' + String(input||'').replace(/\s+/g,' ').trim() + ' ';
   // „Fr 15 Uhr“: Kürzel nur groß geschrieben und nur vor einer Zeitangabe oder am Ende, sonst würde „So geht das“ zum Sonntag.
   s = s.replace(/(?<![\p{L}\p{N}])(So|Mo|Di|Mi|Do|Fr|Sa)\.?(?=,? (?:\d{1,2}[:. ]|um |ab |gegen |früh|morgens|mittags?|nachmittags?|vormittags?|abends?)| $)/gu, (_, k) => TAGE[KURZ.indexOf(k)]);
+  s = s.replace(/(?<=\s(?:am|bis|jeden|nächsten|kommenden|diesen) )(So|Mo|Di|Mi|Do|Fr|Sa)\.?(?=[\s,])/g, (_, k) => TAGE[KURZ.indexOf(k)]);
   const base = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate());
   let datum=null, zeit=null, serie=null, tz=null, bis=false;
   const weg = re => { let m=null; s = s.replace(re, (...a)=>{ m=a; return ' '; }); return m; };

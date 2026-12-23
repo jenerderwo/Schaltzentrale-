@@ -129,7 +129,13 @@ export function starteLabor(app) {
       knopf.dataset.labor = x.id;
       huelle.append(knopf, innen); $('laborKarten').append(huelle);
       // Nicht aufeinander warten: Eine Karte, die hängt, hält die übrigen nicht auf. Kaputte fallen weg.
-      starte(x.id, 'karte', innen).then(gut => { if (gut) zeigeVolleKarten(); else huelle.remove(); });
+      starte(x.id, 'karte', innen).then(gut => {
+        if (!gut) return huelle.remove();
+        zeigeVolleKarten();
+        // Eine leere Karte kann sich später von selbst füllen und umgekehrt.
+        const inhalt = innen.shadowRoot?.querySelector('.inhalt');
+        if (inhalt) new MutationObserver(zeigeVolleKarten).observe(inhalt, { childList: true, subtree: true, characterData: true });
+      });
     }
   }
   /** Karten, die gerade nichts zu sagen haben, nehmen auf „Heute“ keinen Platz weg. */
@@ -165,6 +171,8 @@ export function starteLabor(app) {
     history.replaceState(null, '', location.pathname);
     delete angaben.labor;
     if (an.has(id)) oeffne(id, angaben);
+    // Teilen soll auch ohne Labor gehen: ins normale Eingabefeld.
+    else if (id === 'erfassen' && ['titel', 'text', 'link'].some(k => angaben[k])) app.eingeben([...new Set([angaben.titel, angaben.text, angaben.link].filter(Boolean))].join(' ').slice(0, 500));
     else if (zu(id)) app.melde(`Dafür bitte erst „${zu(id).name}“ im Labor einschalten.`);
   }
   // Notizen und Einstellungen der Experimente zwischen Handy und PC abgleichen, sobald das Google-Skript es kann.

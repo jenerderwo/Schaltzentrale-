@@ -1,4 +1,4 @@
-import { alsText, endeAus, minuten, strecken, VERGESSEN, wegeZurAuswahl } from './logik.js';
+import { alsText, endeAus, fuerKarte, minuten, strecken, VERGESSEN, wegeZurAuswahl } from './logik.js';
 import { tagPlus } from '../../logik/aufgaben.js';
 import { hm } from '../../logik/tag.js';
 
@@ -77,9 +77,10 @@ export default {
   },
 
   karte(flaeche, werkzeug) {
+    const naechster = () => { const d = new Date(); return fuerKarte(auswahl(w), d.getHours() * 60 + d.getMinutes()); };
     const zeichne = () => {
-      const l = laeuft(w), x = l || auswahl(w)[0];
-      flaeche.innerHTML = !x ? '<span class="sub">Heute stehen keine Wege im Kalender.</span>'
+      const l = laeuft(w), x = l || naechster();
+      flaeche.innerHTML = !x ? '' // leer: Die App blendet die Karte aus
         : `<div class="zeile"><span>${w.esc(x.von)} → ${w.esc(x.nach)}<span class="sub">${l ? `${seit(l)} Min. unterwegs` : 'Wegzeit stoppen'}</span></span><button type="button" class="btn${l ? '' : ' leise'}">${l ? 'Da' : 'Los'}</button></div>`;
     };
     const w = { ...werkzeug, neu: zeichne };
@@ -89,7 +90,7 @@ export default {
       const l = laeuft(w);
       if (l && seit(l) >= VERGESSEN) return w.melde('Die Messung läuft schon lange. Öffne „Wegzeit“ und trag die Ankunft nach.');
       if (l) ankommen(w, Date.now());
-      else { const x = auswahl(w)[0]; if (x) w.speicher.schreib('lauf', { von: x.von, nach: x.nach, geplant: x.geplant, start: Date.now() }); }
+      else { const x = naechster(); if (x) w.speicher.schreib('lauf', { von: x.von, nach: x.nach, geplant: x.geplant, start: Date.now() }); }
       zeichne();
     });
     w.beiAenderung(zeichne);

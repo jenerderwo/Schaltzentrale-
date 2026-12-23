@@ -11,6 +11,7 @@ Persönliche App für Aufgaben und Alltag. Oberfläche als installierbare Web-Ap
 | `spotify.js` | einzige Stelle für Spotify (Anmeldung, Abspielen, Lieblingssongs) |
 | `radio.js` | Radio: Ansicht und Steuerung, wird nur geladen, wenn es unter „Übersicht“ eingeschaltet ist |
 | `logik/` | Datumserkennung, Aufgaben, Tagesablauf, Wege, Abgleich, Gewichte und Songauswahl; ohne Browser testbar |
+| `labor/` | Experimente mit eigenem Schalter, abgeschirmt vom Rest; Regeln in `labor/SCHNITTSTELLE.md`, einbauen mit `labor/einbauen.mjs` |
 | `skript/` | Code für das Google-Skript, wird von Hand dorthin kopiert |
 | `sw.js` | Start ohne Netz; `FASSUNG` bei jeder Änderung hochzählen |
 

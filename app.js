@@ -444,6 +444,7 @@ import('./labor/labor.js').then(l => {
       };
     },
     aendern(befehle, text) { if (dienst.verbindung()) aendern(befehle, text); else toast('Die App ist noch nicht verbunden.'); },
+    eingeben(text) { zeige('aufgaben'); addIn.value = text; addIn.dispatchEvent(new Event('input', { bubbles: true })); addIn.focus({ preventScroll: true }); },
     melde: toast, skript: dienst.laborFrage, skriptNeu: () => abgleich.stand.fassung >= 2
   });
 }).catch(e => console.error(e));

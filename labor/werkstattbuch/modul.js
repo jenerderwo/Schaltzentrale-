@@ -235,10 +235,11 @@ export default {
     zeichne();
   },
 
+  // Leer, solange nichts drängt. Die App blendet die Karte dann aus.
   karte(flaeche, w) {
     const zeichne = () => {
-      const s = lade(w), t = l.anstehend(s, w.daten().heute), n = s.auftraege.filter(a => ['offen', 'arbeit'].includes(a.status)).length;
-      flaeche.innerHTML = `<b>Werkstatt</b>${t.length ? t.slice(0, 2).map(x => `<div>${w.esc(x.text)}</div>`).join('') + (t.length > 2 ? `<div class="sub">und ${t.length - 2} mehr</div>` : '') : `<div class="sub">${n ? `${n} ${n === 1 ? 'Auftrag' : 'Aufträge'} offen, nichts drängt.` : 'Keine offenen Aufträge.'}</div>`}`;
+      const t = l.anstehend(lade(w), w.daten().heute);
+      flaeche.innerHTML = t.length ? `<b>Werkstatt</b>${t.slice(0, 2).map(x => `<div>${w.esc(x.text)}</div>`).join('')}${t.length > 2 ? `<div class="sub">und ${t.length - 2} mehr</div>` : ''}` : '';
     };
     w.beiAenderung(zeichne);
     zeichne();

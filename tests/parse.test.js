@@ -42,6 +42,8 @@ const F = [
  ['in drei Tagen Paket holen', 'Paket holen', '2026-12-17', null],
  ['in einer Woche Paket holen', 'Paket holen', '2026-12-21', null],
  ['Zahnarzt 21.12 um 9', 'Zahnarzt', '2026-12-21', '09:00'],
+ ['bis Fr Bericht', 'Bericht', '2026-12-18', null, true],
+ ['jeden Mo Müll', 'Müll', null, null, false, 'every monday'],
  ['Fr 15 Uhr', '', '2026-12-18', '15:00'],
  ['Leim holen Mi', 'Leim holen', '2026-12-16', null],
  ['Fr abends Kino', 'Kino', '2026-12-18', '19:00'],
