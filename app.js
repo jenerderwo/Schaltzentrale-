@@ -122,7 +122,6 @@ function zeichneTag() {
   if (linie) linie.style.top = linie.dataset.top + '%';
   $('ganztags').hidden = !heute.ganztags.length;
   $('ganztags').textContent = heute.ganztags.join(' · ');
-  $('flexibel').innerHTML = heute.flexibel.map(t => `<li><div class="task fest"><span class="box"></span><span class="what">${esc(t)}</span><span class="when">flexibel</span></div></li>`).join('');
   $('morgenBlock').hidden = !(morgen.zeilen.length || morgen.ganztags.length);
   $('morgen').innerHTML = morgen.ganztags.map(t => `<p>${esc(t)}</p>`).join('') + morgen.zeilen.map(z => `<p><b>${hm(z.von)}</b> ${esc(z.titel)}${z.wecker !== undefined ? ` (⏰ ${hm(z.wecker)})` : ''}</p>`).join('');
 }
@@ -135,7 +134,6 @@ $('tl').addEventListener('click', e => {
 
 // ---------- Aufgaben ----------
 let offen = '';
-const LISTEN = [$('listen'), $('heuteListe')]; // gleiche Bedienung in „Aufgaben“ und „Heute“
 const notiz = t => [t.wartet ? 'wird gespeichert …' : '', t.serie ? '↻ wiederkehrend' : '', t.notiz].filter(Boolean).join(' · ');
 const spalten = t => `<span class="box"></span><span><span class="what">${esc(t.inhalt)}</span>${notiz(t) ? `<span class="sub">${esc(notiz(t))}</span>` : ''}</span><span class="when">${esc(wann(t))}</span>`;
 const spaet = t => t.faellig && t.faellig.slice(0, 10) < tagPlus(0) ? 'late' : '';
@@ -148,7 +146,7 @@ function zeichneAufgaben() {
   const aufgaben = abgleich.aufgaben();
   if (!aufgaben) {
     const text = !dienst.verbindung() || abgleich.fehler() ? '' : 'Aufgaben werden geladen …';
-    $('listen').innerHTML = `<p class="note">${text}</p>`; $('heuteListe').innerHTML = `<li class="note">${text}</li>`;
+    $('listen').innerHTML = `<p class="note">${text}</p>`;
     return;
   }
   const g = gruppieren(aufgaben);
@@ -156,17 +154,18 @@ function zeichneAufgaben() {
   const block = (titel, l) => l.length ? `<h3>${titel}</h3>${liste(l)}` : '';
   const klappe = (id, titel, l) => l.length ? `<details id="${id}"${$(id)?.open || l.some(t => t.id === offen) ? ' open' : ''}><summary>${titel} (${l.length})</summary>${liste(l)}</details>` : '';
   // Ein gerade getipptes Datum übersteht das Neuzeichnen.
-  const getippt = LISTEN.map(l => l.querySelector('.act input')).map(i => i && { wert: i.value, fokus: i === document.activeElement, id: i.closest('li').dataset.id });
-  $('listen').innerHTML = (block('Überfällig', g.ueber) + block('Heute', g.heute) + block('Morgen', g.morgen) + block('Nächste Tage', g.naechste)
+  const alt = $('listen').querySelector('.act input');
+  const getippt = alt && { wert: alt.value, fokus: alt === document.activeElement, id: alt.closest('li').dataset.id };
+  // Kalendereinträge mit „[flexibel]“ gehören zu heute, erledigt werden sie im Kalender.
+  const flexibel = tagesplan(abgleich.stand.termine || [], tagPlus(0)).flexibel.map(t => `<li><div class="task fest"><span class="box"></span><span class="what">${esc(t)}</span><span class="when">flexibel</span></div></li>`).join('');
+  const heute = g.heute.length || flexibel ? `<h3>Heute</h3><ul class="list">${g.heute.map(zeile).join('')}${flexibel}</ul>` : '';
+  $('listen').innerHTML = (block('Überfällig', g.ueber) + heute + block('Morgen', g.morgen) + block('Nächste Tage', g.naechste)
     || '<p class="note">Für die nächsten Tage ist nichts offen.</p>') + klappe('spaeter', 'Später', g.spaeter) + klappe('ohne', 'Ohne Datum', g.ohne);
-  const faellig = [...g.ueber, ...g.heute];
-  $('heuteListe').innerHTML = faellig.length ? faellig.map(zeile).join('') : '<li class="note">Heute ist nichts mehr offen.</li>';
-  LISTEN.forEach((l, i) => {
-    const neu = l.querySelector('.act input'), alt = getippt[i];
-    if (!neu || !alt || alt.id !== offen) return;
-    neu.value = alt.wert; hinweis(neu);
-    if (alt.fokus) neu.focus({ preventScroll: true });
-  });
+  const neu = $('listen').querySelector('.act input');
+  if (neu && getippt?.id === offen) {
+    neu.value = getippt.wert; hinweis(neu);
+    if (getippt.fokus) neu.focus({ preventScroll: true });
+  }
 }
 function hinweis(inp) {
   const r = parse(inp.value);
@@ -179,33 +178,31 @@ function verschieben(id, datum, zeit) {
   offen = '';
   aendern({ art: 'verschieben', id, faellig }, `„${t.inhalt}“ → ${wannText({ datum, zeit: faellig.slice(11) })}`);
 }
-for (const l of LISTEN) {
-  l.addEventListener('click', e => {
-    const id = e.target.closest('li')?.dataset.id;
-    if (!id) return;
-    if (e.target.closest('.task')) {
-      offen = offen === id ? '' : id;
-      zeichneAufgaben();
-      l.querySelector(`li[data-id="${CSS.escape(id)}"] .task`)?.focus({ preventScroll: true });
-      return;
-    }
-    const a = e.target.closest('button')?.dataset.a;
-    if (a === 'morgen') verschieben(id, tagPlus(1));
-    if (a === 'woche') verschieben(id, tagPlus(7));
-    if (a === 'erledigt') {
-      const t = abgleich.aufgaben().find(x => x.id === id);
-      offen = '';
-      if (t) aendern({ art: 'erledigt', id }, `„${t.inhalt}“ erledigt`);
-    }
-  });
-  l.addEventListener('input', e => hinweis(e.target));
-  l.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || !e.target.matches('input')) return;
-    e.preventDefault();
-    const r = parse(e.target.value);
-    if (r.datum) verschieben(e.target.closest('li').dataset.id, r.datum, r.zeit);
-  });
-}
+$('listen').addEventListener('click', e => {
+  const id = e.target.closest('li')?.dataset.id;
+  if (!id) return;
+  if (e.target.closest('.task')) {
+    offen = offen === id ? '' : id;
+    zeichneAufgaben();
+    $('listen').querySelector(`li[data-id="${CSS.escape(id)}"] .task`)?.focus({ preventScroll: true });
+    return;
+  }
+  const a = e.target.closest('button')?.dataset.a;
+  if (a === 'morgen') verschieben(id, tagPlus(1));
+  if (a === 'woche') verschieben(id, tagPlus(7));
+  if (a === 'erledigt') {
+    const t = abgleich.aufgaben().find(x => x.id === id);
+    offen = '';
+    if (t) aendern({ art: 'erledigt', id }, `„${t.inhalt}“ erledigt`);
+  }
+});
+$('listen').addEventListener('input', e => hinweis(e.target));
+$('listen').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('input')) return;
+  e.preventDefault();
+  const r = parse(e.target.value);
+  if (r.datum) verschieben(e.target.closest('li').dataset.id, r.datum, r.zeit);
+});
 
 // Neue Aufgabe
 const addIn = $('addIn');
