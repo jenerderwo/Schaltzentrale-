@@ -15,6 +15,7 @@
 
  <section id="anmelden" hidden>
   <h2>Verbinden</h2>
+  <p id="neuAnmelden" hidden>Der neue Test darf zusätzlich lesen, was du zuletzt gehört hast. Bitte einmal neu anmelden, mehr ist nicht nötig.</p>
   <p>Diese Adresse trägst du bei Spotify als „Redirect URI“ ein:</p>
   <p class="adresse" id="rueckadresse"></p>
   <label for="clientId">Client-ID deiner Spotify-App</label>
@@ -24,22 +25,12 @@
  </section>
 
  <section id="tests" hidden>
-  <h2>1. Stimmt der Song?</h2>
-  <p class="song" id="song">Starte Musik in Spotify.</p>
-  <p class="note" id="lauf"></p>
-  <div class="knoepfe"><button class="btn" id="stimmt" type="button">Stimmt</button><button class="btn leise" id="falsch" type="button">Falscher Song</button><button class="btn leise" id="wach" type="button">Bildschirm anlassen</button></div>
-
-  <h2>2. Pause und weiter</h2>
-  <p class="note">Tippe auf Pause, warte mindestens 10 Minuten und tippe dann auf Weiter.</p>
-  <div class="knoepfe"><button class="btn leise" id="pause" type="button">Pause</button><button class="btn leise" id="weiter" type="button" disabled>Weiter an derselben Stelle</button></div>
-
-  <h2>3. Nachschub</h2>
-  <p class="note">Dauert etwa 3 Minuten. Es laufen kurz Songs aus deinen Lieblingssongs, die Musik springt dabei. Eine Playlist „Radio-Test“ wird angelegt und danach wieder entfernt.</p>
-  <div class="knoepfe"><button class="btn leise" id="nachschub" type="button">Nachschub testen</button></div>
-
-  <h2>Ergebnis</h2>
-  <div class="knoepfe"><button class="btn" id="kopieren" type="button">Ergebnis kopieren</button><button class="btn leise" id="loeschen" type="button">Abmelden und alles löschen</button></div>
-  <ol class="protokoll" id="protokoll"></ol>
+  <p class="song" id="song"></p>
+  <p id="anleitung" role="status"></p>
+  <div class="knoepfe"><button class="btn" id="start" type="button">Test starten</button><button class="btn" id="kopieren" type="button" hidden>Ergebnis kopieren</button></div>
+  <p class="note" id="info">Es laufen Songs aus deinen Lieblingssongs. Zufallswiedergabe und Wiederholen schaltet der Test aus. An deiner Bibliothek ändert sich am Ende nichts.</p>
+  <details><summary>Protokoll</summary><ol class="protokoll" id="protokoll"></ol></details>
+  <div class="knoepfe"><button class="btn leise" id="loeschen" type="button">Abmelden und alles löschen</button></div>
  </section>
 </main>
 <script type="module" src="spotify-test.js"></script>

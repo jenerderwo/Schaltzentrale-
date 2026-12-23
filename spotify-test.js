@@ -1,6 +1,5 @@
-// Vorübergehende Testseite für das geplante Radio-Modul (Spezifikation, Nachtrag 13 und 14). Unabhängig von der App.
-const ALLE = 5000; // Abstand der Abfragen in ms
-const RECHTE = 'user-read-playback-state user-modify-playback-state user-library-read user-library-modify playlist-modify-public playlist-modify-private playlist-read-private';
+// Vorübergehende Testseite für das geplante Radio-Modul (Spezifikation, Nachtrag 13 bis 15). Unabhängig von der App.
+const RECHTE = 'user-read-playback-state user-modify-playback-state user-read-recently-played user-library-read user-library-modify';
 const RUECK = location.origin + location.pathname;
 const $ = id => document.getElementById(id);
 const lies = k => { try { return JSON.parse(localStorage.getItem('spotifytest-' + k)); } catch { return null; } };
@@ -9,14 +8,14 @@ const warte = ms => new Promise(r => setTimeout(r, ms));
 const sek = ms => Math.round(ms / 1000) + ' s';
 
 // ---------- Protokoll ----------
-const protokoll = lies('protokoll') || [];
+let protokoll = lies('protokoll') || [];
 function notiere(text) {
   protokoll.push(new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · ' + text);
   merke('protokoll', protokoll);
   zeigeProtokoll();
 }
 function zeigeProtokoll() {
-  $('protokoll').replaceChildren(...protokoll.slice(-60).reverse().map(t => Object.assign(document.createElement('li'), { textContent: t })));
+  $('protokoll').replaceChildren(...[...protokoll].reverse().map(t => Object.assign(document.createElement('li'), { textContent: t })));
 }
 
 // ---------- Anmeldung (Authorization Code mit PKCE, ohne Geheimnis) ----------
@@ -42,13 +41,18 @@ async function nachAnmeldung() {
   const a = lies('anmeldung');
   localStorage.removeItem('spotifytest-anmeldung');
   if (p.has('error') || !a || p.get('state') !== a.state) throw new Error('Die Anmeldung wurde abgebrochen.');
+  merke('rechte', RECHTE);
   await holeToken({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: RUECK, code_verifier: a.pruefer });
 }
 
 // ---------- Spotify ----------
+/** Kurze Netzlücken überbrücken. Alle Aufrufe hier dürfen doppelt ankommen. */
+async function nochmal(tun) {
+  for (let i = 0; ; i++) try { return await tun(); } catch (e) { if (i === 3) throw e; await warte(2000); }
+}
 async function api(methode, pfad, koerper) {
   if (lies('token').bis < Date.now()) await holeToken({ grant_type: 'refresh_token', refresh_token: lies('token').erneuern });
-  const r = await fetch('https://api.spotify.com/v1' + pfad, { method: methode, headers: { Authorization: 'Bearer ' + lies('token').zugang, ...(koerper && { 'Content-Type': 'application/json' }) }, body: koerper && JSON.stringify(koerper) });
+  const r = await nochmal(() => fetch('https://api.spotify.com/v1' + pfad, { method: methode, headers: { Authorization: 'Bearer ' + lies('token').zugang, ...(koerper && { 'Content-Type': 'application/json' }) }, body: koerper && JSON.stringify(koerper) }));
   const text = await r.text();
   let j = null;
   try { j = text ? JSON.parse(text) : null; } catch { /* manche Antworten sind kein JSON */ }
@@ -57,134 +61,152 @@ async function api(methode, pfad, koerper) {
 }
 const name = t => t ? `${t.name} (${(t.artists || []).map(a => a.name).join(', ')})` : 'nichts';
 
-// ---------- Test 1: laufender Song ----------
-let jetzt = null, fehlerBis = 0, gemeldet = '', testLaeuft = false, abfrage = false;
-async function frage() {
-  if (abfrage || testLaeuft || Date.now() < fehlerBis) return;
-  abfrage = true;
-  const beginn = Date.now();
-  try {
-    const s = await api('GET', '/me/player'), t = Date.now();
-    const neu = s?.item && { uri: s.item.uri, titel: name(s.item), stand: s.progress_ms, dauer: s.item.duration_ms, spielt: s.is_playing, t };
-    if (neu) {
-      // Erwartetes Ende: Bleibt Spotify am Songende hängen, zählt weiter der früher errechnete Zeitpunkt.
-      neu.ende = t + neu.dauer - neu.stand;
-      if (jetzt?.uri === neu.uri && jetzt.spielt && neu.spielt && neu.stand >= neu.dauer - 1000) neu.ende = Math.min(neu.ende, jetzt.ende);
-    }
-    if (neu && jetzt && neu.uri !== jetzt.uri) wechsel(jetzt, neu);
-    if (neu && neu.spielt && neu.stand >= neu.dauer - 500 && jetzt?.uri === neu.uri && gemeldet !== neu.uri) {
-      gemeldet = neu.uri;
-      notiere(`Hängt: Spotify meldet „${neu.titel}“ noch, obwohl der Song zu Ende sein müsste.`);
-    }
-    jetzt = neu || null;
-    $('song').textContent = neu ? neu.titel : 'Spotify meldet: Es läuft nichts.';
-    $('lauf').textContent = neu ? `${neu.spielt ? 'läuft' : 'pausiert'}, ${sek(neu.stand)} von ${sek(neu.dauer)}, Antwort nach ${t - beginn} ms` : '';
-  } catch (e) {
-    fehlerBis = Date.now() + (e.warten || 15) * 1000;
-    $('lauf').textContent = e.message;
-    if (e.status) notiere('Fehler: ' + e.message);
-  } finally { abfrage = false; }
-}
-/** Vergleicht den gemeldeten Wechsel mit dem Zeitpunkt, an dem der alte Song zu Ende sein musste. */
-function wechsel(alt, neu) {
-  gemeldet = '';
-  const { ende } = alt;
-  if (neu.t - alt.t > 30000) return notiere(`Nach ${sek(neu.t - alt.t)} ohne Abfrage: „${neu.titel}“ bei ${sek(neu.stand)}.`);
-  if (!alt.spielt || neu.t < ende - 8000) return notiere(`Übersprungen zu „${neu.titel}“, laut Spotify vor ${sek(neu.stand)} begonnen.`);
-  notiere(`Wechsel zu „${neu.titel}“ ${sek(Math.max(0, neu.t - ende))} nach dem erwarteten Ende gemeldet.`);
-}
-$('stimmt').onclick = () => notiere(`STIMMT: „${jetzt?.titel || 'nichts'}“ bei ${jetzt ? sek(jetzt.stand + (jetzt.spielt ? Date.now() - jetzt.t : 0)) : '–'}`);
-$('falsch').onclick = () => notiere(`FALSCH: angezeigt wurde „${jetzt?.titel || 'nichts'}“ bei ${jetzt ? sek(jetzt.stand) : '–'}`);
-
-// Läuft die Seite weiter, wenn das Handy gesperrt ist?
-let versteckt = 0, takte = 0;
-setInterval(() => { if (document.hidden) takte++; if (lies('token')) frage(); }, ALLE);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { versteckt = Date.now(); takte = 0; wachbleiben = null; return; }
-  if (!versteckt || !lies('token')) return;
-  const weg = Date.now() - versteckt;
-  if (weg > 30000) notiere(`Seite war ${sek(weg)} im Hintergrund und hat dabei ${takte} von ${Math.floor(weg / ALLE)} Abfragen geschafft.`);
-  fehlerBis = 0; frage();
-});
-let wachbleiben = null;
-$('wach').onclick = async () => {
-  try { wachbleiben = await navigator.wakeLock.request('screen'); notiere('Bildschirm bleibt an, solange diese Seite offen ist.'); } catch { notiere('Bildschirm anlassen geht hier nicht.'); }
+const spieler = async () => {
+  const s = await api('GET', '/me/player');
+  return s?.item ? { uri: s.item.uri, stand: s.progress_ms, dauer: s.item.duration_ms, spielt: s.is_playing, t: Date.now() } : null;
 };
 
-// ---------- Test 2: Pause und weiter ----------
-async function handgriff(knopf, tun) {
-  knopf.disabled = true;
-  try { await tun(); } catch (e) { notiere('Fehler: ' + e.message); } finally { knopf.disabled = false; }
-}
-const zeigeStelle = () => { $('weiter').disabled = !lies('stelle'); };
-$('pause').onclick = () => handgriff($('pause'), async () => {
-  const s = await api('GET', '/me/player');
-  if (!s?.item) return notiere('Pause: Spotify meldet, dass nichts läuft.');
-  const t = Date.now();
-  await api('PUT', '/me/player/pause');
-  merke('stelle', { uri: s.item.uri, titel: name(s.item), stand: s.progress_ms, kontext: s.context?.uri || '', geraet: s.device?.id || '', um: Date.now() });
-  notiere(`Pause bei „${name(s.item)}“, ${sek(s.progress_ms)}. Antwort nach ${Date.now() - t} ms.`);
-  zeigeStelle();
-});
-$('weiter').onclick = () => handgriff($('weiter'), async () => {
-  const m = lies('stelle'), auftrag = m.kontext ? { context_uri: m.kontext, offset: { uri: m.uri }, position_ms: m.stand } : { uris: [m.uri], position_ms: m.stand };
-  const geraet = m.geraet ? '?device_id=' + encodeURIComponent(m.geraet) : '';
-  notiere(`Weiter nach ${sek(Date.now() - m.um)} Pause.`);
-  try { await api('PUT', '/me/player/play' + geraet, auftrag); } catch (e) {
-    notiere('Erster Versuch: ' + e.message);
-    const { devices } = await api('GET', '/me/player/devices');
-    notiere('Spotify kennt gerade diese Geräte: ' + (devices.map(d => d.type + (d.is_active ? ' (aktiv)' : '')).join(', ') || 'keine'));
-    if (!devices.length) return;
-    await api('PUT', '/me/player/play?device_id=' + encodeURIComponent(devices[0].id), auftrag);
-  }
-  await warte(3000);
-  const s = await api('GET', '/me/player');
-  notiere(`Danach läuft „${name(s?.item)}“ bei ${sek(s?.progress_ms || 0)}, gemerkt war „${m.titel}“ bei ${sek(m.stand)}. ${s?.is_playing && s.item?.uri === m.uri ? 'Klappt.' : 'Klappt nicht.'}`);
-});
+// ---------- Anzeige ----------
+const sage = text => { $('anleitung').textContent = text; };
+function zeigeSong(uri) { $('song').textContent = uri ? titelVon(uri) : 'Es läuft nichts.'; }
+/** runde: { liste: [{uri, titel, dauer}], anker: {uri, stand, t}, fertig } – übersteht, dass Android die Seite schließt. */
+let runde = lies('runde');
+const sichern = () => merke('runde', runde);
+const titelVon = uri => runde?.liste.find(l => l.uri === uri)?.titel || 'ein Song außerhalb der Testliste';
 
-// ---------- Test 3: Nachschub ----------
-async function naechste() { return ((await api('GET', '/me/player/queue'))?.queue || []).map(t => t.uri); }
-async function nachschub() {
-  const lieder = (await api('GET', '/me/tracks?limit=50')).items.map(i => i.track.uri).sort(() => Math.random() - 0.5);
-  if (lieder.length < 9) return notiere('Nachschub: Dafür braucht es mindestens 9 Lieblingssongs.');
-  const [a, b, c, d, e, f, g, h, i] = lieder;
-  const platz = async uri => (await naechste()).indexOf(uri) + 1;
-  await api('PUT', '/me/player/play', { uris: [a, b, c] });
-  await warte(4000);
-  notiere(`Nachschub A, eigene Liste starten: nächster Song ${await platz(b) === 1 ? 'stimmt' : 'stimmt nicht'}.`);
-  await api('POST', '/me/player/queue?uri=' + encodeURIComponent(d));
-  await warte(4000);
-  notiere(`Nachschub B, Song in die Warteschlange: steht auf Platz ${await platz(d) || 'keinem'}.`);
-  await api('PUT', '/me/player/play', { uris: [e, f] });
-  await warte(4000);
-  notiere(`Nachschub C, Liste durch neue ersetzen: neue Liste ${await platz(f) ? 'ist da' : 'fehlt'}, alter Song aus der Warteschlange ${await platz(d) ? 'ist noch drin' : 'ist weg'}.`);
-  const pl = await api('POST', '/me/playlists', { name: 'Radio-Test', public: false });
-  try {
-    await api('POST', `/playlists/${pl.id}/items`, { uris: [a, b] });
-    await api('PUT', '/me/player/play', { context_uri: pl.uri });
-    await warte(4000);
-    await api('POST', `/playlists/${pl.id}/items`, { uris: [g] });
-    await beobachte('D, Song an laufende Playlist anhängen', g);
-    await api('PUT', `/playlists/${pl.id}/items`, { uris: [a, h, i] });
-    await beobachte('E, Rest der laufenden Playlist austauschen', h);
-  } finally {
-    await api('PUT', '/me/player/pause').catch(() => {});
-    await api('DELETE', '/me/library?uris=' + encodeURIComponent(pl.uri)).then(() => notiere('Playlist „Radio-Test“ entfernt.'), x => notiere('„Radio-Test“ bitte von Hand löschen. ' + x.message));
-  }
-  async function beobachte(was, uri) {
-    const start = Date.now();
-    while (Date.now() - start < 60000) {
-      if (await platz(uri)) return notiere(`Nachschub ${was}: nach ${sek(Date.now() - start)} angekommen.`);
-      await warte(5000);
+// ---------- Teil 1: gleich nach dem Start, etwa 2 Minuten ----------
+async function liste() {
+  const gesehen = new Set();
+  const alle = (await api('GET', '/me/tracks?limit=50')).items.map(i => i.track).filter(t => t?.uri.startsWith('spotify:track:') && t.is_playable !== false && !gesehen.has(t.uri) && gesehen.add(t.uri));
+  if (alle.length < 8) throw new Error('Dafür braucht es mindestens 8 Lieblingssongs.');
+  return alle.sort(() => Math.random() - 0.5).slice(0, 25);
+}
+/** Speichert einen Song, der noch kein Lieblingssong ist, prüft das und nimmt ihn gleich wieder heraus. */
+async function likeTest(songs) {
+  const drin = async uri => (await api('GET', '/me/library/contains?uris=' + encodeURIComponent(uri)))[0];
+  for (const s of songs.slice(0, 6)) {
+    const { items } = await api('GET', `/albums/${s.album.id}/tracks?limit=20`);
+    for (const { uri } of items.slice(0, 4)) {
+      if (await drin(uri)) continue;
+      merke('testlike', uri);
+      await api('PUT', '/me/library?uris=' + encodeURIComponent(uri));
+      const da = await drin(uri);
+      await likeAufraeumen();
+      return notiere(`Like speichern: ${da ? 'klappt' : 'klappt nicht'}. Wieder entfernt: ${await drin(uri) ? 'NEIN' : 'ja'}.`);
     }
-    notiere(`Nachschub ${was}: nach 60 s nicht angekommen.`);
+  }
+  notiere('Like speichern: kein passender Song gefunden.');
+}
+/** Auch nach einem Abbruch darf kein Test-Like übrig bleiben. */
+async function likeAufraeumen() {
+  const uri = lies('testlike');
+  if (!uri) return;
+  await api('DELETE', '/me/library?uris=' + encodeURIComponent(uri));
+  localStorage.removeItem('spotifytest-testlike');
+}
+async function geraet() {
+  const { devices } = await api('GET', '/me/player/devices');
+  const d = devices.find(x => x.is_active) || devices.find(x => x.type === 'Smartphone') || devices[0];
+  if (!d) throw new Error('Spotify ist nicht offen. Öffne kurz die Spotify-App, starte irgendeinen Song und tippe hier noch einmal auf „Test starten“.');
+  return '?device_id=' + encodeURIComponent(d.id);
+}
+/** Springt kurz vor das Songende und misst, wie spät Spotify den Wechsel meldet. */
+async function wechselTest(nr) {
+  const alt = await spieler();
+  if (!alt) return notiere(`Wechsel ${nr}: Es läuft nichts.`);
+  await api('PUT', '/me/player/seek?position_ms=' + (alt.dauer - 12000));
+  const ende = Date.now() + 12000;
+  let verdeckt = document.hidden;
+  while (Date.now() < ende + 90000) {
+    await warte(1500);
+    verdeckt ||= document.hidden;
+    const neu = await spieler();
+    if (!neu || neu.uri === alt.uri) continue;
+    zeigeSong(neu.uri);
+    const soll = runde.liste[runde.liste.findIndex(l => l.uri === alt.uri) + 1]?.uri;
+    return notiere(`Wechsel ${nr}: ${sek(Math.max(0, Date.now() - ende))} nach dem Songende gemeldet, ${neu.uri === soll ? 'richtiger Song' : 'NICHT der erwartete Song'}.${verdeckt ? ' (Seite war zwischendurch verdeckt.)' : ''}`);
+  }
+  notiere(`Wechsel ${nr}: nach 90 s immer noch der alte Song gemeldet. HÄNGT.`);
+}
+let beschaeftigt = false;
+$('start').onclick = async () => {
+  if (beschaeftigt) return;
+  beschaeftigt = true;
+  $('start').hidden = true; $('kopieren').hidden = true;
+  let wach = null;
+  try {
+    wach = await navigator.wakeLock?.request('screen').catch(() => null);
+    protokoll = []; runde = null; localStorage.removeItem('spotifytest-runde');
+    sage('Läuft. Lass diese Seite etwa 2 Minuten offen, die Musik springt dabei ein paarmal.');
+    notiere('Test beginnt.');
+    const ziel = await geraet(), songs = await liste();
+    runde = { liste: songs.map(t => ({ uri: t.uri, titel: name(t), dauer: t.duration_ms })) };
+    try { await likeTest(songs); } catch (e) { notiere('Like speichern: Fehler ' + e.message); await likeAufraeumen().catch(() => {}); }
+    await api('PUT', '/me/player/play' + ziel, { uris: runde.liste.map(l => l.uri) });
+    await warte(2500);
+    await api('PUT', '/me/player/shuffle?state=false').catch(e => notiere('Zufallswiedergabe aus: ' + e.message));
+    await api('PUT', '/me/player/repeat?state=off').catch(e => notiere('Wiederholen aus: ' + e.message));
+    for (let i = 1; i <= 3; i++) { await wechselTest(i); await warte(3000); }
+    await ankern();
+    if (!runde.anker) throw new Error('Spotify spielt die Testliste nicht mehr. Bitte noch einmal starten.');
+    sage('Erster Teil fertig. Sperr jetzt das Handy und hör einfach weiter, mindestens 10 Minuten und ohne zu springen. Danach öffnest du nur diese Seite wieder.');
+  } catch (e) {
+    notiere('Abgebrochen: ' + e.message);
+    runde = null; localStorage.removeItem('spotifytest-runde');
+    sage(e.message); $('start').hidden = false;
+  } finally { beschaeftigt = false; wach?.release?.(); }
+};
+
+// ---------- Teil 2: beim Zurückkommen ----------
+/** Merkt sich, was gerade läuft. Daraus lässt sich später errechnen, was laufen müsste. */
+async function ankern() {
+  const s = await spieler();
+  runde.anker = s?.spielt && runde.liste.some(l => l.uri === s.uri) ? { uri: s.uri, stand: s.stand, t: s.t } : null;
+  sichern(); zeigeSong(s?.uri);
+}
+/** Was müsste zum Zeitpunkt t laufen, wenn niemand eingegriffen hat? fertig = inzwischen zu Ende gespielte Songs. */
+function erwartet({ liste: l, anker }, t) {
+  let i = l.findIndex(x => x.uri === anker.uri), stand = anker.stand + t - anker.t;
+  const fertig = [];
+  while (i < l.length && stand >= l[i].dauer) { stand -= l[i].dauer; fertig.push(l[i++].uri); }
+  return { uri: l[i]?.uri, stand, fertig };
+}
+async function zurueck() {
+  if (beschaeftigt || !runde?.anker) return;
+  const dauer = Date.now() - runde.anker.t;
+  if (dauer < 60000) return;
+  beschaeftigt = true;
+  sage('Wird ausgewertet, bitte etwa eine Minute offen lassen …');
+  try {
+    const start = Date.now();
+    let s = await spieler(), soll = erwartet(runde, Date.now());
+    const { fertig } = soll;
+    const passt = () => s?.uri === soll.uri;
+    notiere(`Nach ${Math.round(dauer / 60000)} Min.: Spotify meldet „${s ? titelVon(s.uri) : 'nichts'}“ bei ${sek(s?.stand || 0)}${s?.spielt ? '' : ' (pausiert)'}. Erwartet: „${soll.uri ? titelVon(soll.uri) : 'Ende der Liste'}“ bei ${sek(soll.stand)}. ${passt() ? 'STIMMT.' : 'WEICHT AB.'}`);
+    if (!passt() && s?.spielt) {
+      while (!passt() && Date.now() - start < 40000) { await warte(4000); s = await spieler(); soll = erwartet(runde, Date.now()); }
+      notiere(passt() ? `Nach ${sek(Date.now() - start)} stimmt es.` : `Auch nach ${sek(Date.now() - start)} noch abweichend: „${s ? titelVon(s.uri) : 'nichts'}“.`);
+    }
+    let fehlt = fertig;
+    for (let i = 0; i < 3 && fertig.length; i++) {
+      if (i) await warte(10000);
+      const gehoert = new Set((await api('GET', '/me/player/recently-played?limit=50')).items.filter(x => Date.parse(x.played_at) > runde.anker.t - 600000).map(x => x.track.uri));
+      fehlt = fertig.filter(u => !gehoert.has(u));
+      if (!fehlt.length) break;
+    }
+    notiere(fertig.length ? `Verlauf: ${fertig.length - fehlt.length} von ${fertig.length} zu Ende gespielten Songs stehen drin (nach ${sek(Date.now() - start)}).${fehlt.length ? ' Es fehlen: ' + fehlt.map(titelVon).join(', ') : ''}` : 'Verlauf: Es war noch kein Song zu Ende.');
+    if (fertig.length >= 2) runde.fertig = true;
+    await ankern();
+    sage(runde.fertig ? 'Fertig, danke! Tippe auf „Ergebnis kopieren“ und füge es im Chat ein.' : runde.anker ? 'Das war noch etwas kurz. Sperr das Handy noch einmal und hör mindestens 10 Minuten weiter.' : 'Die Testliste läuft nicht mehr. Das Ergebnis kannst du trotzdem kopieren, oder du startest neu.');
+  } catch (e) { notiere('Fehler beim Auswerten: ' + e.message); sage('Das hat nicht geklappt: ' + e.message + ' Lade die Seite neu, dann versucht sie es noch einmal.'); }
+  finally {
+    beschaeftigt = false;
+    if (runde) sichern();
+    $('kopieren').hidden = false; $('start').hidden = !!runde?.anker && !runde.fertig; $('start').textContent = 'Noch einmal testen';
   }
 }
-$('nachschub').onclick = () => handgriff($('nachschub'), async () => {
-  testLaeuft = true;
-  $('nachschub').textContent = 'Test läuft …';
-  notiere('Nachschub-Test beginnt.');
-  try { await nachschub(); notiere('Nachschub-Test fertig.'); } finally { testLaeuft = false; jetzt = null; $('nachschub').textContent = 'Nachschub testen'; }
+document.addEventListener('visibilitychange', () => {
+  if (lies('token') && !document.hidden) zurueck();
 });
 
 // ---------- Ergebnis ----------
@@ -204,7 +226,20 @@ $('rueckadresse').textContent = RUECK;
 $('clientId').value = lies('id') || '';
 $('anmeldenKnopf').onclick = anmelden;
 try { await nachAnmeldung(); } catch (e) { $('anmeldenMeldung').textContent = e.message; }
-$('anmelden').hidden = !!lies('token');
-$('tests').hidden = !lies('token');
-zeigeProtokoll(); zeigeStelle();
-if (lies('token')) frage();
+const angemeldet = !!lies('token') && lies('rechte') === RECHTE;
+$('anmelden').hidden = angemeldet;
+$('neuAnmelden').hidden = !lies('id');
+$('tests').hidden = !angemeldet;
+zeigeProtokoll();
+if (angemeldet) {
+  $('kopieren').hidden = !protokoll.length;
+  if (lies('testlike')) likeAufraeumen().catch(e => notiere('Test-Like noch nicht entfernt: ' + e.message));
+  if (runde?.anker) {
+    $('start').hidden = true; zeigeSong(runde.anker.uri);
+    sage('Sperr das Handy und hör einfach weiter, mindestens 10 Minuten. Danach öffnest du nur diese Seite wieder.');
+    zurueck();
+  } else {
+    $('song').textContent = 'Spotify offen? Dann los.';
+    sage('Starte in Spotify irgendeinen Song, komm hierher zurück und tippe auf „Test starten“. Den Rest sagt dir die Seite.');
+  }
+}
