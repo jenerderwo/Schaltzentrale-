@@ -1,0 +1,20 @@
+.kopf{text-align:center}
+#bpm{font-size:88px}
+.punkte{display:flex;justify-content:center;gap:12px;margin:14px 0;height:22px;align-items:center}
+.punkte i{width:16px;height:16px;border-radius:50%;background:var(--hair)}
+.punkte .an{background:var(--clay)}
+.punkte .an:first-child{background:var(--now)}
+.punkte .still{background:none;border:2px solid var(--grey)}
+.tempo,.wahl{display:flex;gap:6px}
+.tempo button,.wahl button{flex:1 1 auto;min-height:48px;padding:0 6px;border-radius:12px;border:1.5px solid var(--hair);background:var(--wash);font-weight:600;font-size:15px}
+.wahl [aria-pressed=true]{border-color:var(--clay);background:var(--claywash)}
+#regler{margin:10px 0 0}
+.start{flex:1}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stueck{display:flex;align-items:center;gap:8px}
+.stueck button{border:0;background:none;min-height:44px;text-align:left}
+.lade{flex:1}
+.weg{width:44px;color:var(--soft)}
+.stueck .weg{text-align:center}
+.merken{display:flex;gap:8px;margin-top:10px}
+.merken input{flex:1}

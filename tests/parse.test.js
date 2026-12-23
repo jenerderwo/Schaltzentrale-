@@ -42,6 +42,12 @@ const F = [
  ['in drei Tagen Paket holen', 'Paket holen', '2026-12-17', null],
  ['in einer Woche Paket holen', 'Paket holen', '2026-12-21', null],
  ['Zahnarzt 21.12 um 9', 'Zahnarzt', '2026-12-21', '09:00'],
+ ['Fr 15 Uhr', '', '2026-12-18', '15:00'],
+ ['Leim holen Mi', 'Leim holen', '2026-12-16', null],
+ ['Fr abends Kino', 'Kino', '2026-12-18', '19:00'],
+ ['Sa 26.12. Kino', 'Kino', '2026-12-26', null],
+ ['So geht das nicht', 'So geht das nicht', null, null],
+ ['Mo, 21.12. um 9 Zahnarzt', 'Zahnarzt', '2026-12-21', '09:00'],
  ['Kurs 3.1.27 18.15', 'Kurs', '2027-01-03', '18:15'],
 ];
 let fail = 0;

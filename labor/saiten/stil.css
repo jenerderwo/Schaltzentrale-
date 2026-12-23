@@ -1,0 +1,18 @@
+.paar{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.saite{display:grid;grid-template-columns:44px 44px 44px minmax(0,1fr) 62px;gap:2px 6px;align-items:center;padding:8px 0}
+.saite button{border:1px solid var(--hair);background:var(--wash);border-radius:10px;min-height:44px;font-size:20px;line-height:1}
+.ton{text-align:center;font-weight:700}
+.saite select{min-height:44px;padding:6px 8px}
+.kg{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.balken{grid-column:1/-1;height:6px;border-radius:6px;background:var(--hair);position:relative;margin-top:4px}
+.balken i{position:absolute;inset:0 auto 0 0;background:var(--clay);border-radius:6px}
+.balken b{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:3px;background:var(--ink)}
+.unter{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--soft)}
+.knapp{color:var(--clay);font-weight:600}
+.list li{padding:0}
+.haken{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}
+.haken input{flex:none}
+.reihe{display:flex;align-items:center;gap:8px}
+.reihe .btn:first-child{flex:1;justify-items:start}
+.neben{display:flex;gap:8px;align-items:end}
+.neben>label{flex:1;margin-top:0}

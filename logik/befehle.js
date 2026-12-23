@@ -11,7 +11,7 @@ const beiTermin = (liste, t, f) => (liste || []).map(x => x.id === t.id && x.beg
 export function anwenden(stand, befehle) {
   const s = { ...stand };
   for (const b of befehle) {
-    if (b.art === 'neu') s.aufgaben = [...s.aufgaben || [], { id: 'neu:' + b.uuid, inhalt: b.inhalt, notiz: b.notiz || '', faellig: b.faellig || '', serie: !!b.serie, wartet: true }];
+    if (b.art === 'neu' && !b.liste) s.aufgaben = [...s.aufgaben || [], { id: 'neu:' + b.uuid, inhalt: b.inhalt, notiz: b.notiz || '', faellig: b.faellig || '', serie: !!b.serie, wartet: true }];
     if (b.art === 'erledigt') { s.aufgaben = (s.aufgaben || []).filter(t => t.id !== b.id); s.routinen = (s.routinen || []).filter(t => t.id !== b.id); }
     if (b.art === 'verschieben') s.aufgaben = (s.aufgaben || []).map(t => t.id === b.id ? { ...t, faellig: b.faellig } : t);
     if (b.art === 'faelltaus') s.termine = beiTermin(s.termine, b.termin, t => ({ ...t, titel: 'Fällt aus: ' + t.titel }));

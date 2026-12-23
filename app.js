@@ -310,7 +310,7 @@ function zeichneAufgaben() {
 }
 function hinweis(inp) {
   const r = parse(inp.value);
-  inp.nextElementSibling.textContent = !inp.value.trim() ? '' : r.datum ? '→ ' + wannText(r) + (r.titel ? ` (nicht erkannt: „${r.titel}“)` : '') : 'Kein Datum erkannt';
+  inp.nextElementSibling.textContent = !inp.value.trim() ? '' : r.datum && !r.titel ? '→ ' + wannText(r) : r.titel ? `Nicht erkannt: „${r.titel}“` : 'Kein Datum erkannt';
 }
 function verschieben(id, datum, zeit) {
   const t = abgleich.sicht().aufgaben.find(x => x.id === id);
@@ -342,7 +342,7 @@ $('listen').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || !e.target.matches('input')) return;
   e.preventDefault();
   const r = parse(e.target.value);
-  if (r.datum) verschieben(e.target.closest('li').dataset.id, r.datum, r.zeit);
+  if (r.datum && !r.titel) verschieben(e.target.closest('li').dataset.id, r.datum, r.zeit);
 });
 
 // Neue Aufgabe

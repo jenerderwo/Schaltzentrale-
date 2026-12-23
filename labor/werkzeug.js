@@ -55,7 +55,7 @@ export function werkzeugFuer(id, app, start = {}) {
       /** Eine Aufgabe oder eine Liste davon, gemeinsam zurückzunehmen */
       neu(angaben) {
         const liste = [angaben].flat().filter(a => a?.inhalt?.trim()).slice(0, 20);
-        if (liste.length) app.aendern(liste.map(({ inhalt, dueString = '', faellig = '', notiz = '', serie = false }) => ({ art: 'neu', inhalt: inhalt.trim(), notiz, dueString, faellig, serie: !!serie })), liste.length > 1 ? `${liste.length} Aufgaben angelegt` : `Angelegt: ${liste[0].inhalt.trim()}`);
+        if (liste.length) app.aendern(liste.map(({ inhalt, dueString = '', faellig = '', notiz = '', serie = false, liste: ziel }) => ({ art: 'neu', inhalt: inhalt.trim(), notiz, dueString, faellig, serie: !!serie, ...(ziel ? { liste: ziel } : {}) })), liste.length > 1 ? `${liste.length} Aufgaben angelegt` : `Angelegt: ${liste[0].inhalt.trim()}`);
       },
       erledigt: (aufgabe, text) => { if (gespeichert(aufgabe)) app.aendern({ art: 'erledigt', id: aufgabe.id }, text || `„${aufgabe.inhalt}“ erledigt`); },
       verschieben: (aufgabe, faellig, text) => { if (gespeichert(aufgabe)) app.aendern({ art: 'verschieben', id: aufgabe.id, faellig }, text || `„${aufgabe.inhalt}“ verschoben`); }

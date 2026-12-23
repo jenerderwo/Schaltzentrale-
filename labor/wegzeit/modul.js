@@ -4,16 +4,20 @@ import { hm } from '../../logik/tag.js';
 
 const uhr = ms => { const d = new Date(ms); return hm(d.getHours() * 60 + d.getMinutes()); };
 const laeuft = w => w.speicher.lies('lauf');
-const messungen = w => w.speicher.lies('messungen', []);
+// Je Messung ein Eintrag, damit sich Messungen von zwei Geräten nicht überschreiben
+const messungen = w => w.speicher.namen().filter(n => n.startsWith('m-')).map(n => ({ ...w.speicher.lies(n), name: n })).sort((a, b) => a.start - b.start);
+const HOECHSTENS = 300;
 const auswahl = w => { const d = new Date(), daten = w.daten(); return wegeZurAuswahl(daten, daten.heute || tagPlus(0), d.getHours() * 60 + d.getMinutes(), messungen(w).filter(m => new Date(m.start).toDateString() === d.toDateString()).map(m => m.von + ' → ' + m.nach)); };
 const seit = l => Math.max(0, Math.floor((Date.now() - l.start) / 60000));
 function ankommen(w, ende) {
-  const l = laeuft(w), alt = messungen(w);
+  const l = laeuft(w);
   if (!l) return;
+  for (const m of messungen(w).slice(0, 1 - HOECHSTENS)) w.speicher.loesche(m.name);
   const m = { von: l.von, nach: l.nach, start: l.start, ende: Math.max(ende, l.start + 60000) };
-  w.speicher.schreib('messungen', [...alt, m].slice(-500));
+  const name = 'm-' + l.start;
+  w.speicher.schreib(name, m);
   w.speicher.loesche('lauf');
-  w.melde(`${m.von} → ${m.nach}: ${minuten(m)} Min.`, () => { w.speicher.schreib('messungen', alt); w.speicher.schreib('lauf', l); w.neu(); });
+  w.melde(`${m.von} → ${m.nach}: ${minuten(m)} Min.`, () => { w.speicher.loesche(name); w.speicher.schreib('lauf', l); w.neu(); });
 }
 /** Beide Ansichten zeigen denselben Stand, deshalb zeichnen sie auch regelmäßig neu. */
 function takt(zeichne) { const t = setInterval(zeichne, 30000); return () => clearInterval(t); }
@@ -41,7 +45,7 @@ export default {
         : '<div class="karte">Heute stehen keine Wege im Kalender.</div>';
       const eigener = l ? '' : eigen ? `<form data-form="eigen" autocomplete="off"><label for="von">Von</label><input id="von" required maxlength="60"><label for="nach">Nach</label><input id="nach" required maxlength="60"><div class="knoepfe"><button class="btn">Los</button><button type="button" class="btn leise" data-eigen>Abbrechen</button></div></form>` : '<button type="button" class="klein" data-eigen>Einen eigenen Weg stoppen</button>';
       flaeche.innerHTML = oben + eigener + '<h2>Deine Wege</h2>' + (liste.length ? `<ul class="list">${liste.map(s => `<li><b>${esc(s.name)}</b><div>${s.zahl === 1 ? `${s.mitte} Min., einmal gemessen` : `meist ${s.mitte} Min.${s.kurz === s.lang ? '' : `, ${s.kurz} bis ${s.lang}`} (${s.zahl}-mal)`}${s.geplant ? `, geplant ${s.geplant}` : ''}</div>${s.vorschlag ? `<div class="karte ruhig">Plane ${s.vorschlag} Minuten, das hätte in vier von fünf Fällen gereicht. Trag es beim nächsten „Weg ändern“ ein und hake „Als Standardweg merken“ an.</div>` : ''}</li>`).join('')}</ul>
-        <details${auf ? ' open' : ''}><summary>Einzelne Messungen</summary><ul class="list">${alle.map((m, i) => ({ m, i })).slice(-30).reverse().map(({ m, i }) => `<li class="zeile"><span>${esc(m.von)} → ${esc(m.nach)}<span class="sub">${new Date(m.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${uhr(m.start)} · ${minuten(m)} Min.</span></span><button type="button" class="klein" data-loesche="${i}">Löschen</button></li>`).join('')}</ul></details>
+        <details${auf ? ' open' : ''}><summary>Einzelne Messungen</summary><ul class="list">${alle.slice(-30).reverse().map(m => `<li class="zeile"><span>${esc(m.von)} → ${esc(m.nach)}<span class="sub">${new Date(m.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${uhr(m.start)} · ${minuten(m)} Min.</span></span><button type="button" class="klein" data-loesche="${m.name}">Löschen</button></li>`).join('')}</ul></details>
         <button type="button" class="btn leise" data-kopiere>Alle Messungen kopieren</button>` : '<p class="note">Noch keine Messung. Tippe auf „Los“, wenn du aus der Tür gehst, und auf „Da“, wenn du angekommen bist. Ab drei Messungen je Weg gibt es einen Vorschlag.</p>');
     };
     const w = { ...werkzeug, neu: zeichne };
@@ -53,7 +57,7 @@ export default {
       else if ('da' in b) ankommen(w, Date.now());
       else if ('weg' in b) { const l = laeuft(w); w.speicher.loesche('lauf'); w.melde('Messung verworfen', () => { w.speicher.schreib('lauf', l); zeichne(); }); }
       else if ('eigen' in b) eigen = !eigen;
-      else if (b.loesche !== undefined) { const alt = messungen(w); w.speicher.schreib('messungen', alt.filter((_, i) => i !== +b.loesche)); w.melde('Messung gelöscht', () => { w.speicher.schreib('messungen', alt); zeichne(); }); }
+      else if (b.loesche !== undefined) { const alt = w.speicher.lies(b.loesche); w.speicher.loesche(b.loesche); w.melde('Messung gelöscht', () => { w.speicher.schreib(b.loesche, alt); zeichne(); }); }
       else if ('kopiere' in b) { try { await navigator.clipboard.writeText(alsText(messungen(w))); w.melde('Kopiert. In eine Tabelle oder Notiz einfügen.'); } catch { w.melde('Kopieren hat nicht geklappt.'); } return; }
       else return;
       zeichne();

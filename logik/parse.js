@@ -1,6 +1,7 @@
 // Freitext → {titel, datum (YYYY-MM-DD|null), zeit ("HH:MM"|null), serie (englisch für Todoist|null), text (Vorschau)}
 export const TAGE = ['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
 export const EN = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+const KURZ = ['So','Mo','Di','Mi','Do','Fr','Sa'];
 const ZEITEN = {frueh:'08:00',morgens:'08:00',vormittag:'10:00',mittag:'12:00',nachmittag:'15:00',abend:'19:00',nacht:'22:00'};
 const TZ = '(früh|frueh|morgens|vormittags?|mittags?|nachmittags?|abends?|nachts?)';
 function teil(w){ w=w.toLowerCase().replace('ü','ue'); if(/^frueh/.test(w))return 'frueh'; if(/^morgens/.test(w))return 'morgens'; if(/^vormittag/.test(w))return 'vormittag'; if(/^nachmittag/.test(w))return 'nachmittag'; if(/^mittag/.test(w))return 'mittag'; if(/^abend/.test(w))return 'abend'; if(/^nacht/.test(w))return 'nacht'; return null; }
@@ -13,6 +14,8 @@ export const p2 = n => String(n).padStart(2,'0');
 export const ymd = d => d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 export function parse(input, heute = new Date()){
   let s = ' ' + String(input||'').replace(/\s+/g,' ').trim() + ' ';
+  // „Fr 15 Uhr“: Kürzel nur groß geschrieben und nur vor einer Zeitangabe oder am Ende, sonst würde „So geht das“ zum Sonntag.
+  s = s.replace(/(?<![\p{L}\p{N}])(So|Mo|Di|Mi|Do|Fr|Sa)\.?(?=,? (?:\d{1,2}[:. ]|um |ab |gegen |früh|morgens|mittags?|nachmittags?|vormittags?|abends?)| $)/gu, (_, k) => TAGE[KURZ.indexOf(k)]);
   const base = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate());
   let datum=null, zeit=null, serie=null, tz=null, bis=false;
   const weg = re => { let m=null; s = s.replace(re, (...a)=>{ m=a; return ' '; }); return m; };

@@ -1,0 +1,17 @@
+.titel{font-weight:600;overflow-wrap:anywhere}
+.karte .gross{margin:4px 0 2px}
+.lage .sub{display:block}
+.teile{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--hair)}
+.teile li,.weg{display:grid;grid-template-columns:4em minmax(0,1fr);gap:10px;padding:8px 0}
+.teile .sub,.weg .sub{display:block}
+.zeit{font-family:"Fraunces",Georgia,serif;font-variant-numeric:tabular-nums;font-size:17px;white-space:nowrap}
+.zeit b{color:var(--clay);font-size:14px;margin-left:4px}
+.aus>span:last-child{text-decoration:line-through}
+.vorbei{color:var(--grey)}
+.vorbei .sub{display:none}
+.paar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.haken{display:flex;align-items:center;gap:12px;min-height:48px;color:var(--ink);font-size:16px}
+.haken input{flex:none}
+.klein{background:none;border:0;padding:0 4px;min-height:44px;font-weight:600;text-decoration:underline}
+.ernst{color:var(--clay);font-weight:600}
+.btn .sub{display:block;font-weight:500}

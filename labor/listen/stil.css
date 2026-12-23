@@ -1,0 +1,25 @@
+.wahl{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--wash);margin:0 0 12px}
+.wahl button{border:0;background:none;border-radius:11px;min-height:44px;font-weight:700;color:var(--soft)}
+.wahl button[aria-pressed=true]{background:var(--bg);color:var(--clay)}
+.reihe{display:flex;gap:8px;margin:10px 0}
+.reihe .btn{flex:none}
+.zeile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:52px;padding:4px 0;background:none;border:0;text-align:left;overflow-wrap:anywhere}
+.zeile:disabled{opacity:.6}
+.list li{padding:4px 0}
+.zeile .sub,.tipp{display:block}
+.tipp{font-size:14px;font-weight:600;color:var(--clay)}
+.preis{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mehr{padding:4px 0 10px;display:grid;gap:8px}
+.mehr .knoepfe,.mehr .reihe{margin:0}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px 0}
+.chips button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--hair);border-radius:999px;background:var(--wash);font-weight:600}
+.chips button[aria-pressed=true]{background:var(--claywash);border-color:var(--clay);color:var(--clay)}
+.titel{font-family:"Fraunces",Georgia,serif;font-weight:600;font-size:24px;line-height:1.15;overflow-wrap:anywhere}
+.link{background:none;border:0;padding:0;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.schritte{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0;margin:14px 0}
+.schritte button{width:100%;min-height:44px;border:0;border-top:4px solid var(--hair);background:none;font-size:14px;font-weight:600;color:var(--soft);padding:4px 0}
+.schritte [aria-current]{border-color:var(--clay);color:var(--clay)}
+.paar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.haken{display:flex;gap:12px;align-items:center;min-height:44px;color:var(--ink);font-size:16px;font-weight:400}
+.haken input{flex:none}
+.stapel{display:grid;gap:8px}

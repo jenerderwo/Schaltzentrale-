@@ -153,6 +153,12 @@ function alsTodoistBefehl(b) {
     const args = { content: b.inhalt };
     if (b.notiz) args.description = b.notiz;
     if (b.dueString) args.due = { string: b.dueString, lang: 'en' };
+    // Labor „Listen“: Wunschliste oder Verkaufen statt Eingang
+    const listen = (EINSTELLUNGEN.labor || {}).listen;
+    if (b.liste && listen && listen[b.liste]) {
+      args.project_id = listen.projekt;
+      args.section_id = listen[b.liste];
+    }
     return { type: 'item_add', uuid: b.uuid, temp_id: b.uuid, args: args };
   }
   if (b.art === 'erledigt') return { type: 'item_close', uuid: b.uuid, args: { id: b.id } };
