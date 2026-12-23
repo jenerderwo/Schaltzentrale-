@@ -178,6 +178,9 @@ a.btn{display:grid;place-items:center;text-decoration:none}
 .voll header svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .vollInhalt{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px max(5vw,16px) calc(40px + env(safe-area-inset-bottom,0px))}
 .versuch{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.versuch{flex-wrap:wrap}
+.versuch .haken{flex-basis:60%}
+.urteil{flex:1 0 100%;margin-bottom:10px;min-height:44px;font:inherit;font-size:15px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--hair);background:var(--wash);color:var(--ink)}
 .versuch .haken{flex:1;padding:10px 0;cursor:pointer}
 .versuch .sub{display:block}
 .versuch .fehler{color:var(--clay)}

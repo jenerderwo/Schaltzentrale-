@@ -1,5 +1,5 @@
 // Urlaub: Countdown und gemeinsame Packliste. Quelle ist ein Google-Dokument, das auch andere bearbeiten.
-import { absaetzeAus, alsText, amWeg, deute, fehltVielleicht, fuerNaechste, leseZeitraum, mitWartenden, offen, reisestand, schonDrauf, tageBis, VOR_DER_TUER, ziel } from './logik.js';
+import { absaetzeAus, alsText, amWeg, deute, erstMorgens, fehltVielleicht, fuerNaechste, leseZeitraum, mitWartenden, offen, reisestand, schonDrauf, tageBis, VOR_DER_TUER, ziel } from './logik.js';
 
 const FRIST = 5000, NEU_LADEN = 45000, NACHLAUF = 60; // Tage, die eine Reise im Dokument nach ihrem Ende als vorbei gilt
 const wannKurz = (d, heute) => ['heute', 'morgen'][tageBis(heute, d)] || d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
@@ -45,6 +45,7 @@ export default {
   seite(flaeche, w) {
     const s = w.speicher, $ = q => flaeche.querySelector(q);
     let dokumente = s.lies('_dokumente', []), liste = s.lies('_liste', ''), ansicht = 'liste', meldung = '', laedt = false, nochmal = false, erreicht = true, auswahl = null, uhr;
+    const frisch = new Set(); // gerade abgehakt: bleibt an seiner Stelle, damit unter dem Finger nichts verrutscht
 
     flaeche.innerHTML = '<div id="kopf"></div><p class="meldung" id="meldung" role="status"></p><div id="inhalt"></div>';
 
@@ -106,11 +107,13 @@ export default {
       const tuer = ['morgen', 'los'].includes(z.reise.phase) ? s.lies('tuer:' + z.doc.id, []) : null;
       const getippt = $('#neu')?.value || '', fokus = flaeche.getRootNode().activeElement?.id === 'neu';
       $('#inhalt').innerHTML = `<div class="reihe" role="group" aria-label="Liste wählen">${knopf('', 'Alle', alleOffen)}${z.listen.map(l => knopf(l.name, l.name, offen(l).length)).join('')}</div>
-        ${zeigen.map(l => { const o = offen(l), da = l.dinge.filter(d => d.da); return `<section>${eine ? '' : `<h2>${w.esc(l.name)}</h2>`}
-          <ul class="list">${o.map(ding).join('')}</ul>${!l.dinge.length ? '<p class="note">Noch nichts auf dieser Liste.</p>' : !o.length ? '<p class="note">Alles eingepackt.</p>' : ''}
+        ${zeigen.map(l => { const bleibt = d => d.da && frisch.has(l.name + '\n' + d.roh), o = l.dinge.filter(d => !d.da || bleibt(d)), da = l.dinge.filter(d => d.da && !bleibt(d));
+          const spaet = z.reise.phase === 'morgen' ? o.filter(erstMorgens) : [], jetzt = o.filter(d => !spaet.includes(d)), fertig = !offen(l).length; return `<section>${eine ? '' : `<h2>${w.esc(l.name)}</h2>`}
+          <ul class="list">${jetzt.map(ding).join('')}</ul>${!l.dinge.length ? '<p class="note">Noch nichts auf dieser Liste.</p>' : fertig ? '<p class="note">Alles eingepackt.</p>' : spaet.length && jetzt.every(d => d.da) ? '<p class="note">Für heute Abend ist alles eingepackt.</p>' : ''}
+          ${spaet.length ? `<p class="spaet">Meist erst morgen früh</p><ul class="list">${spaet.map(ding).join('')}</ul>` : ''}
           ${da.length ? `<details data-auf="${w.esc(l.name)}"${s.lies('_auf', []).includes(l.name) ? ' open' : ''}><summary>Schon dabei (${da.length})</summary><ul class="list">${da.map(ding).join('')}</ul></details>` : ''}</section>`; }).join('')}
         ${eine ? `<form id="neuForm" autocomplete="off"><input id="neu" enterkeyhint="done" maxlength="200" placeholder="Zu „${w.esc(eine.name)}“ hinzufügen" aria-label="Neues Ding"><button class="btn">Dazu</button></form>` : ''}
-        ${tuer ? `<div class="karte ruhig"><b>Bevor du die Tür zuziehst</b><ul class="list">${VOR_DER_TUER.map(t => `<li class="${tuer.includes(t) ? 'da' : ''}"><button type="button" class="ding" role="checkbox" aria-checked="${tuer.includes(t)}" data-tuer="${t}"><span class="box"></span><span>${t}</span></button></li>`).join('')}</ul></div>` : ''}
+        ${tuer ? `<details class="karte ruhig" data-auf="!${z.reise.phase}"${z.reise.phase === 'los' || s.lies('_auf', []).includes('!morgen') ? ' open' : ''}><summary>Bevor du die Tür zuziehst</summary><ul class="list">${VOR_DER_TUER.map(t => `<li class="${tuer.includes(t) ? 'da' : ''}"><button type="button" class="ding" role="checkbox" aria-checked="${tuer.includes(t)}" data-tuer="${t}"><span class="box"></span><span>${t}</span></button></li>`).join('')}</ul></details>` : ''}
         ${vorschlaege.length && z.listen.length ? `<details class="karte" data-auf="?"${s.lies('_auf', []).includes('?') ? ' open' : ''}><summary>Steht noch nirgends (${vorschlaege.length})</summary><p class="note">${eine ? `Antippen setzt es auf „${w.esc(eine.name)}“.` : 'Wähle oben erst eine Liste, dann kannst du es dazusetzen.'}</p><ul class="list">${vorschlaege.map(v => `<li class="vor"><button type="button" class="ding" data-vor="${w.esc(v)}"${eine ? '' : ' disabled'}><span class="plus">+</span><span>${w.esc(v)}</span></button><button type="button" class="nein" data-nein="${w.esc(v)}" aria-label="${w.esc(v)} brauche ich nicht">✕</button></li>`).join('')}</ul></details>` : ''}`;
       if (eine) { $('#neu').value = getippt; if (fokus) $('#neu').focus({ preventScroll: true }); }
     }
@@ -135,7 +138,7 @@ export default {
         return;
       }
       const alle = z.listen.flatMap(l => l.dinge), da = alle.filter(d => d.da).length;
-      const wege = ['vorher', 'morgen', 'offen'].includes(z.reise.phase) ? amWeg(z.listen, w.daten().termine, z.heute) : [];
+      const wege = ['vorher', 'morgen', 'los', 'offen'].includes(z.reise.phase) ? amWeg(z.listen, w.daten().termine, z.heute) : [];
       $('#kopf').innerHTML = `<div class="karte wichtig"><div class="gross">${w.esc(ziel(z.doc.titel))}</div>
         <div>${z.reise.text ? `<b>${z.reise.text}</b> · ` : ''}<button type="button" class="link" data-a="zeit">${z.zeit ? `${datum(z.zeit.von)} bis ${datum(z.zeit.bis)}` : 'Zeitraum eintragen'}</button></div>
         <svg class="balken" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4" class="leer"/><rect width="${alle.length ? da / alle.length * 100 : 0}" height="4" class="voll"/></svg>
@@ -166,13 +169,14 @@ export default {
       const b = e.target.closest('button'); if (!b) return;
       const d = b.dataset;
       if (d.a) return AKTION[d.a]();
-      if (d.liste !== undefined) { liste = d.liste; s.schreib('_liste', liste); return zeichne(); }
+      if (d.liste !== undefined) { liste = d.liste; frisch.clear(); s.schreib('_liste', liste); return zeichne(); }
       if (d.doc) { s.schreib('gewaehlt', d.doc); s.schreib('_stand', { ...dokumente.find(x => x.id === d.doc), absaetze: [] }); ansicht = 'liste'; meldung = ''; hole(d.doc); spaeter(w, b => b.doc !== d.doc); return zeichne(); }
       if (d.tuer) { const k = 'tuer:' + lade(w).doc.id, t = s.lies(k, []); s.schreib(k, t.includes(d.tuer) ? t.filter(x => x !== d.tuer) : [...t, d.tuer]); return zeichne(); }
       if (d.nein) { s.schreib('nicht', [...s.lies('nicht', []), d.nein]); return zeichne(); }
       if (d.vor) return dazu(d.vor);
       if (d.roh !== undefined) {
         const z = lade(w), nr = +d.nr, l = z.listen.find(x => x.dinge.some(y => y.nr === nr)), an = b.getAttribute('aria-checked') !== 'true';
+        if (l && an) frisch.add(l.name + '\n' + d.roh);
         if (l) aendern({ art: 'haken', liste: l.name, roh: d.roh, nr, an }, an ? `„${b.textContent.trim()}“ eingepackt` : `„${b.textContent.trim()}“ wieder offen`);
       }
     });

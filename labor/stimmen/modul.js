@@ -31,7 +31,7 @@ export default {
     const $ = s => flaeche.querySelector(s);
     let ansicht = 'stimmen', stimmung = STIMMUNGEN.find(s => s.id === w.speicher.lies('stimmung', '')) || STIMMUNGEN[0];
     let kammerton = w.speicher.lies('kammerton', 440), mensur = w.speicher.lies('mensur', 648);
-    let fest = null, stopp = null, ruhig = glaetter(), klang = null, zuletzt = 0;
+    let fest = null, stopp = null, wartet = false, ruhig = glaetter(), klang = null, zuletzt = 0;
     let rein = w.speicher.lies('_reinheit', {}), saite = 0, stufe = 'flageolett', flageolett = null, messer = null;
 
     const saiten = (gewaehlt, fertig = () => '') => `<div class="saiten" role="group" aria-label="Saiten">${stimmung.toene.map((t, i) =>
@@ -107,12 +107,15 @@ export default {
       }
     }
     async function mikro() {
+      if (wartet) return; // Doppeltipp: Sonst liefe ein zweites Mikrofon, das niemand mehr ausschaltet.
       if (stopp) { stopp(); stopp = null; zeichne(); return schritt(); }
+      wartet = true;
       try {
         stopp = await hoeren((hz, laut) => ansicht === 'stimmen' ? zeigeTon(hz) : messe(hz, laut));
-        if (w.ende.aborted) return stopp();
+        if (w.ende.aborted || document.hidden) { stopp(); stopp = null; if (w.ende.aborted) return; }
         zeichne(); schritt();
-      } catch (e) { stopp = null; $('#fehler').textContent = micFehler(e); }
+      } catch (e) { stopp = null; if (!w.ende.aborted) $('#fehler').textContent = micFehler(e); }
+      finally { wartet = false; }
     }
 
     flaeche.addEventListener('click', e => {
@@ -148,6 +151,8 @@ export default {
       }
       zeichne(); neueMessung();
     });
+    // Im Hintergrund nicht weiter zuhören
+    document.addEventListener('visibilitychange', () => { if (document.hidden && stopp) mikro(); }, { signal: w.ende });
     zeichne(); neueMessung();
     return () => { stopp?.(); tonAus(); };
   }

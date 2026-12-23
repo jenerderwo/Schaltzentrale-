@@ -9,7 +9,7 @@ export default {
   hosts: [],
   seite(flaeche, w) {
     const s = w.speicher, $ = q => flaeche.querySelector(q), heute = () => w.daten().heute;
-    let skript = s.lies('_skript'), meldung = '', aendern = false, beschaeftigt = false; // skript: { bis, eingerichtet } oder null = noch keine Antwort
+    let skript = s.lies('_skript'), meldung = '', aendern = false, beschaeftigt = false, gesperrt = 0; // skript: { bis, eingerichtet } oder null = noch keine Antwort
     async function frage(a) {
       beschaeftigt = true;
       try {
@@ -50,6 +50,7 @@ export default {
     flaeche.addEventListener('click', e => {
       const b = e.target.closest('button'), id = b?.closest('[data-id]')?.dataset.id; if (!b) return;
       const a = id && w.daten().aufgaben.find(x => x.id === id);
+      if (a) { if (Date.now() < gesperrt) return; gesperrt = Date.now() + 400; } // Ein Doppeltipp darf nicht die nachrückende Aufgabe treffen.
       if (a && b.dataset.tag) return w.aufgabe.verschieben(a, verlegt(a, b.dataset.tag));
       if (a && b.dataset.a === 'erledigt') return w.aufgabe.erledigt(a);
       if (b.dataset.a) TUN[b.dataset.a]();

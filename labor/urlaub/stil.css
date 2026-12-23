@@ -25,3 +25,4 @@ details[open]>summary::before{transform:rotate(90deg);transform-origin:5px 55%}
 .wahl input{flex:none}
 .unten{margin-top:24px;padding-top:12px;border-top:1px solid var(--hair)}
 #neuForm .btn{flex:none}
+.spaet{margin:14px 0 2px;font-size:14px;font-weight:600;color:var(--soft)}

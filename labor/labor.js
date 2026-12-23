@@ -1,9 +1,12 @@
 // Das Labor: Experimente ein- und ausschalten, öffnen und einsperren. Ein Fehler hier drin berührt die übrige App nicht.
 import { lies, schreib } from '../dienst.js';
+import { tagPlus } from '../logik/aufgaben.js';
 import { erstelleGeraeteabgleich } from './abgleich.js';
 import { EXPERIMENTE } from './liste.js';
-import { beiSpeichern, esc, flaeche, werkzeugFuer } from './werkzeug.js';
+import { bewertungText, nutzungText } from './nutzung.js';
+import { beiSpeichern, esc, flaeche, speicherFuer, werkzeugFuer } from './werkzeug.js';
 
+const eigener = speicherFuer('labor'); // Nutzung und Notizen, gleicht sich zwischen den Geräten ab wie alles andere
 const AN = 'labor-an', WACHE = 'labor-wache', STARTFRIST = 2500;
 const $ = id => document.getElementById(id);
 
@@ -92,6 +95,8 @@ export function starteLabor(app) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !document.querySelector('dialog[open]')) app.schliessen(); });
   function oeffne(id, start) {
     zeigeVoll(id);
+    const n = eigener.lies(`nutzung-${id}`, { mal: 0 });
+    eigener.schreib(`nutzung-${id}`, { mal: n.mal + 1, zuletzt: tagPlus(0) });
     const huelle = document.createElement('div');
     $('laborSeite').replaceChildren(huelle);
     starte(id, 'seite', huelle, start);
@@ -112,8 +117,8 @@ export function starteLabor(app) {
     $('laborListe').innerHTML = '<p class="note">Lauter Versuche. Alles ist anfangs aus. Was dir gefällt, bleibt an, den Rest lässt du einfach aus.</p>'
       + Object.entries(gruppen).map(([b, titel]) => {
         const teil = EXPERIMENTE.filter(x => x.bereich === b);
-        return teil.length ? `<h2>${titel}</h2><ul class="list">${teil.map(x => `<li class="versuch"><label class="haken"><input type="checkbox" data-schalter="${x.id}"${an.has(x.id) ? ' checked' : ''}><span><b>${esc(x.name)}</b><span class="sub">${esc(x.kurz)}</span>${fehler[x.id] ? `<span class="sub fehler">Fehler: ${esc(fehler[x.id])}</span>` : ''}</span></label>${an.has(x.id) ? `<button type="button" class="btn leise" data-labor="${x.id}">Öffnen</button>` : ''}</li>`).join('')}</ul>` : '';
-      }).join('');
+        return teil.length ? `<h2>${titel}</h2><ul class="list">${teil.map(x => `<li class="versuch"><label class="haken"><input type="checkbox" data-schalter="${x.id}"${an.has(x.id) ? ' checked' : ''}><span><b>${esc(x.name)}</b><span class="sub">${esc(x.kurz)}</span>${an.has(x.id) ? `<span class="sub">${nutzungText(eigener.lies(`nutzung-${x.id}`), tagPlus(0))}</span>` : x.skript && !app.skriptNeu?.() ? '<span class="sub">Braucht das neue Google-Skript.</span>' : ''}${fehler[x.id] ? `<span class="sub fehler">Fehler: ${esc(fehler[x.id])}</span>` : ''}</span></label>${an.has(x.id) ? `<button type="button" class="btn leise" data-labor="${x.id}">Öffnen</button><input class="urteil" maxlength="300" data-notiz="${x.id}" value="${esc(eigener.lies(`notiz-${x.id}`, ''))}" placeholder="Was fällt dir auf? Behalten oder weg?" aria-label="Notiz zu ${esc(x.name)}">` : ''}</li>`).join('')}</ul>` : '';
+      }).join('') + '<div class="knoepfe"><button type="button" class="btn leise" id="laborKopieren">Notizen für Claude kopieren</button></div><p class="note">Kopiert, was du aufgeschrieben hast und wie oft du etwas geöffnet hast. Daraus wird später entschieden, was bleibt.</p>';
   }
   function zeichneKarten() {
     for (const [ort] of laufend) if (ort.startsWith('karte:')) beende(ort);
@@ -137,7 +142,13 @@ export function starteLabor(app) {
   function auffrischen() { for (const { z } of laufend.values()) z.geaendert(); zeigeVolleKarten(); }
   document.addEventListener('click', e => { const id = e.target.closest('[data-labor]')?.dataset.labor; if (id && zu(id)) oeffne(id); });
   $('laborKnopf').onclick = () => { zeichneListe(); zeigeVoll('liste'); };
+  $('laborListe').addEventListener('click', e => {
+    if (e.target.id !== 'laborKopieren') return;
+    const text = bewertungText(EXPERIMENTE.map(x => ({ ...x, an: an.has(x.id), nutzung: eigener.lies(`nutzung-${x.id}`), notiz: eigener.lies(`notiz-${x.id}`, '') })), tagPlus(0));
+    navigator.clipboard.writeText(text).then(() => app.melde('Kopiert. Füg es im Chat ein.'), () => app.melde('Kopieren ging nicht.'));
+  });
   $('laborListe').addEventListener('change', e => {
+    if (e.target.dataset.notiz) return eigener.schreib(`notiz-${e.target.dataset.notiz}`, e.target.value.trim());
     const id = e.target.dataset.schalter;
     if (!id) return;
     if (e.target.checked) an.add(id); else an.delete(id);

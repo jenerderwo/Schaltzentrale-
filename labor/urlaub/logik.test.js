@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { absaetzeAus, alsText, amWeg, deute, fehltVielleicht, fuerNaechste, leseZeitraum, mitWartenden, offen, reisestand, schonDrauf, ziel } from './logik.js';
+import { erstMorgens, absaetzeAus, alsText, amWeg, deute, fehltVielleicht, fuerNaechste, leseZeitraum, mitWartenden, offen, reisestand, schonDrauf, ziel } from './logik.js';
 
 const A = (text, mehr) => ({ text, durch: false, titel: false, kasten: false, ...mehr });
 const doc = [A('Mia:'), A(''), A('2X Schwimmflossen'), A('Kompass ', { durch: true }), A(''), A('Keller:'), A('Angel'), A('✓ Schlitten'), A('- Seil')];
@@ -73,3 +73,8 @@ test('nächste Reise: Dabei Gewesenes bleibt, Einkäufe nicht', () => {
   assert.deepEqual(absaetzeAus(fuerNaechste(deute([A('A:'), A('Zelt')]).listen)), ['A:', 'Zelt', '']);
 });
 test('als Nachricht', () => { assert.equal(alsText('P', deute([A('A:'), A('x1'), A('y', { durch: true })]).listen), 'P\n\nA:\n– x1\n✓ y'); });
+test('Am Abend davor: was erst morgens in die Tasche kann', () => {
+  const g = t => erstMorgens({ text: t });
+  for (const t of ['Zahnbürste', 'Ladekabel', 'Ziegenkäse', '3 Milch', 'Sonnenbrille']) assert.ok(g(t), t);
+  for (const t of ['Bettwäsche', 'Schlafsack', 'Butterbrotdose', 'Brillenetui', 'Karten zum Spielen']) assert.ok(!g(t), t);
+});

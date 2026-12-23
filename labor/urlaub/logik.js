@@ -89,6 +89,9 @@ export function fehltVielleicht(listen, nicht = []) {
   const alles = listen.flatMap(l => l.dinge).map(d => d.text.toLowerCase()).join('\n');
   return OFT_VERGESSEN.filter(([name, re]) => !re.test(alles) && !nicht.includes(name)).map(([name]) => name);
 }
+/** Braucht man bis zuletzt oder steht im Kühlschrank: geht am Abend davor noch nicht in die Tasche. */
+const ERST_MORGENS = /zahn(bürste|pasta)|waschbeutel|kulturbeutel|lade(kabel|gerät)|netzteil|schlafanzug|pyjama|kissen|medikament|tablette|brille(?!netui)|käse|joghurt|butter(?!brot)|milch|aufschnitt|tiefkühl|kühlakku/i;
+export const erstMorgens = ding => ERST_MORGENS.test(ding.text);
 export const VOR_DER_TUER = ['Fenster zu', 'Heizung runter', 'Herd und Geräte aus', 'Müll raus', 'Pflanzen gegossen', 'Schlüssel dabei'];
 
 /** Listen, die nach einem Ort heißen: Steht der Ort heute oder morgen im Kalender? → [{ liste, tag, titel }] */
