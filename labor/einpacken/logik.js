@@ -6,9 +6,9 @@ const glatt = s => String(s || '').toLowerCase().trim();
 /** Bis mittags zählt heute, danach morgen. */
 export const tagJetzt = jetzt => tagPlus(jetzt.getHours() < 12 ? 0 : 1, jetzt);
 
-/** Was an diesem Tag stattfindet, ohne Ausfälle. Ganztägiges zählt mit (z. B. „Klassenfahrt“). */
+/** Was an diesem Tag stattfindet, ohne Ausfälle. Ganztägiges („Klassenfahrt“) zählt am ersten Tag, danach ist gepackt. */
 export function termineAm(termine, tag) {
-  return (termine || []).filter(t => !/^fällt aus:/i.test(t.titel) && (t.ganztags ? t.beginn <= tag && tag < t.ende : t.beginn.slice(0, 10) === tag))
+  return (termine || []).filter(t => !/^fällt aus:/i.test(t.titel) && (t.beginn.slice(0, 10) === tag))
     .sort((a, b) => a.beginn.localeCompare(b.beginn));
 }
 /** → [{ ding, wofuer: ['Probe 19:30', …] }], jedes Ding einmal, in der Reihenfolge des Tages */
@@ -21,6 +21,24 @@ export function packliste(regeln, termine, tag) {
     if (w && glatt(t.titel + ' ' + t.ort).includes(w)) for (const d of x.dinge) dazu(d, t.titel + (t.ganztags ? '' : ' ' + t.beginn.slice(11, 16).replace(/^0/, '')));
   }
   return [...r.values()];
+}
+export const ABEND_AB = 18, VORLAUF = 180; // Minuten vor dem Aufbruch
+const uhr = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+/**
+ * Was jetzt dran ist: vor dem nächsten Aufbruch von zuhause das für diesen Weg, abends das für morgen, sonst nichts.
+ * zeilen = Zeilen des heutigen Tages aus tagesplan. „immer“ allein ist kein Anlass. offen(tag, ding) → noch nicht gepackt?
+ */
+export function geradeDran(regeln, termine, zeilen, jetzt, offen = () => true) {
+  const heute = tagPlus(0, jetzt), minute = jetzt.getHours() * 60 + jetzt.getMinutes();
+  const mitAnlass = (liste, tag) => { const l = packliste(regeln, liste, tag); return l.some(x => x.wofuer.length) ? l.filter(x => offen(tag, x.ding)) : []; };
+  for (const [i, z] of (zeilen || []).entries()) {
+    if (z.von <= minute || z.von - minute > VORLAUF || (i && !z.titel.startsWith('Zuhause → '))) continue;
+    const heim = zeilen.slice(i + 1).find(x => x.titel.endsWith(' → Zuhause')), bis = heim ? uhr(heim.von) : '24';
+    const dinge = mitAnlass(termineAm(termine, heute).filter(t => t.ganztags ? !i : t.beginn.slice(11, 16) >= uhr(z.von) && t.beginn.slice(11, 16) < bis), heute);
+    if (dinge.length) return { tag: heute, dinge };
+  }
+  const morgen = tagPlus(1, jetzt), dinge = jetzt.getHours() >= ABEND_AB ? mitAnlass(termine, morgen) : [];
+  return dinge.length ? { tag: morgen, dinge } : null;
 }
 /** „Laptop, Ladekabel und Brotdose“ → drei Dinge */
 export const dingeAus = text => [...new Set(String(text || '').split(/[,;\n]|\s+und\s+/).map(s => s.trim()).filter(Boolean))].slice(0, 30);

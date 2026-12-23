@@ -7,7 +7,7 @@ export const EXPERIMENTE = [
   { id: 'woche', name: 'Wochenblick', kurz: 'Zeigt, welche Tage voll sind und wo Luft ist, und verteilt Aufgaben um.', bereich: 'uebersicht', karte: true, skript: true },
   { id: 'aufraeumen', name: 'Aufräumen', kurz: 'Geht liegen gebliebene Aufgaben einzeln mit dir durch.', bereich: 'uebersicht', karte: true },
   { id: 'griffbereit', name: 'Griffbereit', kurz: 'Deine wichtigsten Kacheln direkt auf „Heute“, passend zur Uhrzeit.', bereich: 'uebersicht', karte: true },
-  { id: 'einpacken', name: 'Einpacken', kurz: 'Sagt dir abends, was du für die Termine von morgen mitnehmen musst.', bereich: 'uebersicht', karte: true },
+  { id: 'einpacken', name: 'Einpacken', kurz: 'Sagt dir abends und vor dem Losgehen, was du mitnehmen musst.', bereich: 'uebersicht', karte: true },
   { id: 'aufgefallen', name: 'Aufgefallen', kurz: 'Prüft heute und morgen auf Fehler und Engstellen, zum Beispiel eine Abfahrt nach Terminbeginn.', bereich: 'uebersicht', karte: true },
   { id: 'listen', name: 'Listen', kurz: 'Deine Wunschliste nach Preis und ein geführter Weg, Sachen zu verkaufen.', bereich: 'uebersicht', karte: true, skript: true },
   { id: 'erledigungen', name: 'Handy-Erledigungen', kurz: 'Führt dich Schritt für Schritt durch kleine Handy-Erledigungen wie den Stundenplan am Freitag.', bereich: 'uebersicht', karte: true },

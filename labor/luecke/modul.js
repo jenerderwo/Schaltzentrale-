@@ -1,6 +1,6 @@
 import { tagPlus } from '../../logik/aufgaben.js';
 import { dauer, hm, tagesplan } from '../../logik/tag.js';
-import { DAUERN, freieZeit, passt } from './logik.js';
+import { DAUERN, freieZeit, istLuecke, passt } from './logik.js';
 
 function lage(w) {
   const d = w.daten(), h = tagPlus(0), jetzt = new Date();
@@ -48,7 +48,7 @@ export default {
   karte(flaeche, w) {
     const zeichne = () => {
       const l = lage(w);
-      if (!l) { flaeche.textContent = ''; return; }
+      if (!l || !istLuecke(l.f, l.jetzt.getHours() * 60 + l.jetzt.getMinutes())) { flaeche.textContent = ''; return; }
       const t = passt(l.d.aufgaben, l.f.frei, eigene(w), l.jetzt, 1)[0];
       flaeche.innerHTML = t ? `${dauer(l.f.frei)} frei. Passt: <b>${w.esc(t.inhalt)}</b>` : '';
     };

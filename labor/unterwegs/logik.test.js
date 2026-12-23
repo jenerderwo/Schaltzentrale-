@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { ankunftText, countdown, liveAnfrage, liveSinnvoll, naechster, wegeAm, zuSpaet } from './logik.js';
+import { ankunftText, countdown, fuerKarte, liveAnfrage, liveSinnvoll, naechster, wegeAm, zuSpaet } from './logik.js';
 import { orteAus, rat, stunden, vorhersageUrl, wetterFuer } from './wetter.js';
 import { auswahl, findeAbfahrt, lage, linieNorm, strecke } from './fahrplan.js';
 const H = '2027-01-05', M = '2027-01-06';
@@ -28,6 +28,10 @@ test('Nächster Weg: kommt, unterwegs, morgen, keiner', () => {
   const n = naechster(h, m, 800);
   assert.equal(countdown(n, 800, 826).klein, 'Unterwegs, Ankunft 13:46');
   assert.equal(countdown(n, 800, null).gross, 'Unterwegs');
+});
+test('Karte: heute ab drei Stunden vorher, morgen ab 15 Uhr', () => {
+  const n = (tag, von) => ({ tag, weg: { von } });
+  assert.deepEqual([fuerKarte(n('heute', 960), 779), fuerKarte(n('heute', 960), 780), fuerKarte(n('heute', 960), 970), fuerKarte(n('morgen', 440), 899), fuerKarte(n('morgen', 440), 900), fuerKarte(null, 900)], [false, true, true, false, true, false]);
 });
 test('Live nur bei Fahrten und nur kurz vorher', () => {
   const h = wegeAm(TAG, H), n = j => naechster(h, [], j);

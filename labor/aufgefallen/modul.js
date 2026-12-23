@@ -1,13 +1,13 @@
-import { pruefe, REGELN } from './logik.js';
+import { fuerKarte, pruefe, REGELN } from './logik.js';
 import { tagPlus } from '../../logik/aufgaben.js';
 
 const RUHT = 14; // Tage, nach denen ausgeblendete Funde vergessen werden
-const funde = (w, mitApp) => {
+const funde = w => {
   const d = new Date(), daten = w.daten();
   return pruefe({ ...daten, heute: daten.heute || tagPlus(0) }, {
     jetzt: d.getHours() * 60 + d.getMinutes(), alter: daten.zeit ? Math.floor((d - daten.zeit) / 60000) : null,
     aus: w.speicher.lies('aus', []), weg: Object.keys(w.speicher.lies('weg', {}))
-  }).filter(x => mitApp || !x.app);
+  });
 };
 
 export default {
@@ -32,7 +32,7 @@ export default {
   seite(flaeche, w) {
     let auf = false;
     const zeichne = () => {
-      const alle = funde(w, true), aus = w.speicher.lies('aus', []), versteckt = Object.keys(w.speicher.lies('weg', {})).length;
+      const alle = funde(w), aus = w.speicher.lies('aus', []), versteckt = Object.keys(w.speicher.lies('weg', {})).length;
       const block = (titel, l) => l.length ? `<h2>${titel}</h2><ul class="funde">${l.map(x => `<li class="karte${x.schwere === 3 ? ' wichtig' : ''}"><p>${w.esc(x.text)}</p><button type="button" class="klein" data-weg="${w.esc(x.key)}">Ausblenden</button></li>`).join('')}</ul>` : '';
       flaeche.innerHTML = (alle.length ? block('Heute', alle.filter(x => x.tag === 'heute')) + block('Morgen', alle.filter(x => x.tag === 'morgen'))
         : `<div class="karte ruhig"><b>Nichts aufgefallen.</b><br>${(w.daten().termine || []).length ? 'Heute und morgen passen Termine, Wege und Fahrten zusammen.' : 'Es sind noch keine Termine geladen.'}</div>`)
@@ -67,7 +67,7 @@ export default {
 
   karte(flaeche, w) {
     const zeichne = () => {
-      const l = funde(w, false).filter(x => x.schwere > 1);
+      const d = new Date(), l = fuerKarte(funde(w), d.getHours() * 60 + d.getMinutes());
       flaeche.innerHTML = l.length ? `${l[0].tag === 'morgen' && !/^Morgen/.test(l[0].text) ? '<b>Morgen:</b> ' : ''}${w.esc(l[0].text)}${l.length > 1 ? ` <span class="sub">und ${l.length - 1} weitere${l.length === 2 ? 's' : ''}</span>` : ''}` : ''; // leer: Die App blendet die Karte aus
     };
     w.beiAenderung(zeichne);

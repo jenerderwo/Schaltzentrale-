@@ -1,7 +1,7 @@
 // Urlaub: Countdown und gemeinsame Packliste. Quelle ist ein Google-Dokument, das auch andere bearbeiten.
 import { absaetzeAus, alsText, amWeg, deute, erstMorgens, fehltVielleicht, fuerNaechste, leseZeitraum, mitWartenden, offen, reisestand, schonDrauf, tageBis, VOR_DER_TUER, ziel } from './logik.js';
 
-const FRIST = 5000, NEU_LADEN = 45000, NACHLAUF = 60; // Tage, die eine Reise im Dokument nach ihrem Ende als vorbei gilt
+const FRIST = 5000, WIEDER = 30000, NEU_LADEN = 45000, NACHLAUF = 60; // Tage, die eine Reise im Dokument nach ihrem Ende als vorbei gilt
 const wannKurz = (d, heute) => ['heute', 'morgen'][tageBis(heute, d)] || d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
 const datum = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
 
@@ -44,7 +44,8 @@ export default {
 
   seite(flaeche, w) {
     const s = w.speicher, $ = q => flaeche.querySelector(q);
-    let dokumente = s.lies('_dokumente', []), liste = s.lies('_liste', ''), ansicht = 'liste', meldung = '', laedt = false, nochmal = false, erreicht = true, auswahl = null, uhr;
+    let dokumente = s.lies('_dokumente', []), liste = s.lies('_liste', ''), ansicht = 'liste', meldung = '', hinweis = '', laedt = false, nochmal = false, erreicht = true, auswahl = null, uhr;
+    const versucht = new Set(); // schon gesendet, aber ohne Ergebnis: nicht pausenlos wiederholen
     const frisch = new Set(); // gerade abgehakt: bleibt an seiner Stelle, damit unter dem Finger nichts verrutscht
 
     flaeche.innerHTML = '<div id="kopf"></div><p class="meldung" id="meldung" role="status"></p><div id="inhalt"></div>';
@@ -71,10 +72,14 @@ export default {
             meldung = FEHLER[r.fehler] || 'Das hat nicht geklappt.'; return; // der Takt versucht es wieder
           }
           if (!r?.absaetze) throw new Error('alt');
-          const fertig = senden.filter(b => r.ergebnisse?.[b.uuid]), weg = fertig.filter(b => r.ergebnisse[b.uuid] === 'weg');
+          senden.forEach(b => versucht.add(b.uuid));
+          const fertig = senden.filter(b => r.ergebnisse?.[b.uuid]), weg = fertig.filter(b => r.ergebnisse[b.uuid] === 'weg'), woanders = fertig.find(b => r.ergebnisse[b.uuid].startsWith('auf:'));
           s.schreib('_warten', s.lies('_warten', []).filter(b => !fertig.some(f => f.uuid === b.uuid)));
           s.schreib('_stand', { id: r.id, titel: r.titel, url: r.url, absaetze: r.absaetze, um: Date.now() });
-          meldung = weg.length ? `„${weg[0].text || weg[0].roh}“ wurde inzwischen im Dokument geändert. Bitte schau noch einmal nach.` : '';
+          // Ein Hinweis bleibt stehen, bis David etwas antippt. Der nächste Abgleich löscht ihn nicht.
+          if (weg.length) hinweis = `${weg.map(b => `„${b.text || b.roh}“`).join(', ')} ${weg.length === 1 ? 'wurde' : 'wurden'} inzwischen im Dokument geändert oder gelöscht. Bitte schau noch einmal nach.`;
+          else if (woanders) hinweis = `Die Liste „${woanders.liste}“ gibt es so nicht mehr. „${woanders.text}“ steht jetzt auf „${r.ergebnisse[woanders.uuid].slice(4)}“.`;
+          meldung = '';
           if (ansicht === 'leer') ansicht = 'liste';
         } while (nochmal);
         erreicht = true;
@@ -86,9 +91,10 @@ export default {
     function planen() {
       clearTimeout(uhr);
       const warten = s.lies('_warten', []).filter(b => b.doc === s.lies('_stand')?.id);
-      if (warten.length) uhr = setTimeout(() => hole(s.lies('_stand')?.id), Math.max(50, Math.min(...warten.map(b => b.ab)) - Date.now() + 50));
+      if (warten.length) uhr = setTimeout(() => hole(s.lies('_stand')?.id), Math.min(...warten.map(b => versucht.has(b.uuid) ? WIEDER : Math.max(50, b.ab - Date.now() + 50))));
     }
     function aendern(b, text) {
+      hinweis = '';
       const uuid = crypto.randomUUID();
       s.schreib('_warten', [...s.lies('_warten', []), { ...b, uuid, doc: s.lies('_stand').id, ab: Date.now() + FRIST }]);
       w.melde(text, () => { s.schreib('_warten', s.lies('_warten', []).filter(x => x.uuid !== uuid)); if (!w.ende.aborted) zeichne(); });
@@ -108,7 +114,7 @@ export default {
       const getippt = $('#neu')?.value || '', fokus = flaeche.getRootNode().activeElement?.id === 'neu';
       $('#inhalt').innerHTML = `<div class="reihe" role="group" aria-label="Liste wählen">${knopf('', 'Alle', alleOffen)}${z.listen.map(l => knopf(l.name, l.name, offen(l).length)).join('')}</div>
         ${zeigen.map(l => { const bleibt = d => d.da && frisch.has(l.name + '\n' + d.roh), o = l.dinge.filter(d => !d.da || bleibt(d)), da = l.dinge.filter(d => d.da && !bleibt(d));
-          const spaet = z.reise.phase === 'morgen' ? o.filter(erstMorgens) : [], jetzt = o.filter(d => !spaet.includes(d)), fertig = !offen(l).length; return `<section>${eine ? '' : `<h2>${w.esc(l.name)}</h2>`}
+          const spaet = z.reise.phase === 'morgen' && !/einkauf/i.test(l.name) ? o.filter(erstMorgens) : [], jetzt = o.filter(d => !spaet.includes(d)), fertig = !offen(l).length; return `<section>${eine ? '' : `<h2>${w.esc(l.name)}</h2>`}
           <ul class="list">${jetzt.map(ding).join('')}</ul>${!l.dinge.length ? '<p class="note">Noch nichts auf dieser Liste.</p>' : fertig ? '<p class="note">Alles eingepackt.</p>' : spaet.length && jetzt.every(d => d.da) ? '<p class="note">Für heute Abend ist alles eingepackt.</p>' : ''}
           ${spaet.length ? `<p class="spaet">Meist erst morgen früh</p><ul class="list">${spaet.map(ding).join('')}</ul>` : ''}
           ${da.length ? `<details data-auf="${w.esc(l.name)}"${s.lies('_auf', []).includes(l.name) ? ' open' : ''}><summary>Schon dabei (${da.length})</summary><ul class="list">${da.map(ding).join('')}</ul></details>` : ''}</section>`; }).join('')}
@@ -131,7 +137,7 @@ export default {
     };
     function zeichne() {
       const z = lade(w);
-      $('#meldung').textContent = meldung; $('#meldung').hidden = !meldung;
+      $('#meldung').textContent = meldung || hinweis; $('#meldung').hidden = !(meldung || hinweis);
       if (!z.doc) {
         $('#kopf').innerHTML = '';
         $('#inhalt').innerHTML = laedt ? '<p class="note">Die Packliste wird geladen …</p>' : (RAHMEN[ansicht === 'dokumente' ? 'dokumente' : ansicht === 'leer' ? 'leer' : ''] || (() => ''))() + '<div class="knoepfe"><button type="button" class="btn" data-a="neuladen">Noch einmal versuchen</button></div>';
@@ -177,7 +183,7 @@ export default {
       if (d.roh !== undefined) {
         const z = lade(w), nr = +d.nr, l = z.listen.find(x => x.dinge.some(y => y.nr === nr)), an = b.getAttribute('aria-checked') !== 'true';
         if (l && an) frisch.add(l.name + '\n' + d.roh);
-        if (l) aendern({ art: 'haken', liste: l.name, roh: d.roh, nr, an }, an ? `„${b.textContent.trim()}“ eingepackt` : `„${b.textContent.trim()}“ wieder offen`);
+        if (l) aendern({ art: 'haken', liste: l.name, roh: d.roh, nr, an, einzig: z.listen.flatMap(x => x.dinge).filter(x => x.roh === d.roh).length === 1 }, an ? `„${b.textContent.trim()}“ eingepackt` : `„${b.textContent.trim()}“ wieder offen`);
       }
     });
     function dazu(text) {
@@ -202,9 +208,9 @@ export default {
         const knopf = e.target.querySelector('.btn'); knopf.disabled = true;
         try {
           const r = await w.skript({ art: 'anlegen', titel: `Packliste ${ort} ${jahr}`, absaetze: [...(wann ? [wann, ''] : []), ...absaetzeAus(auswahl)] });
-          if (r.fehler) { w.melde(r.id ? 'Diese Packliste gibt es schon.' : 'Das hat nicht geklappt.'); knopf.disabled = false; return; }
-          s.schreib('gewaehlt', r.id); s.schreib('_stand', { ...r, absaetze: [] }); if (zeit) s.schreib('zeit:' + r.id, zeit);
-          meldung = ''; ansicht = 'liste'; auswahl = null; w.melde('Angelegt. Teile es jetzt im Dokument mit deiner Begleitung.'); hole();
+          if (r.fehler && !r.id) { w.melde('Das hat nicht geklappt.'); knopf.disabled = false; return; }
+          s.schreib('gewaehlt', r.id); s.schreib('_stand', { id: r.id, titel: r.titel || `Packliste ${ort} ${jahr}`, url: r.url || '', absaetze: [] }); if (zeit) s.schreib('zeit:' + r.id, zeit);
+          meldung = ''; ansicht = 'liste'; auswahl = null; w.melde(r.fehler ? 'Diese Packliste gibt es schon, hier ist sie.' : 'Angelegt. Teile es jetzt im Dokument mit deiner Begleitung.'); hole();
         } catch { w.melde('Keine Verbindung zum Google-Skript. Bitte später noch einmal.'); knopf.disabled = false; }
       }
     });

@@ -19,7 +19,7 @@ const kopf = fs.readFileSync('labor/liste.js', 'utf8').split('export const')[0];
 const s = t => "'" + String(t).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
 fs.writeFileSync('labor/liste.js', kopf + 'export const EXPERIMENTE = [\n' + liste.map(x => `  { id: ${s(x.id)}, name: ${s(x.name)}, kurz: ${s(x.kurz)}, bereich: ${s(x.bereich)}${x.karte ? ', karte: true' : ''}${x.skript ? ', skript: true' : ''} }`).join(',\n') + '\n];\n');
 
-const dateien = fs.readdirSync(ziel, { recursive: true }).map(String).filter(d => /\.(js|css|svg|png|json)$/.test(d) && !d.endsWith('.test.js')).sort();
+const dateien = fs.readdirSync(ziel, { recursive: true }).map(String).filter(d => /\.(js|css|svg|png|json)$/.test(d) && !d.endsWith('.test.js') && !d.endsWith('-nachbau.js')).sort();
 let sw = fs.readFileSync('sw.js', 'utf8');
 sw = sw.replace(/const LABOR = \[([\s\S]*?)\];/, (_, alt) => {
   const bleibt = [...alt.matchAll(/'([^']+)'/g)].map(x => x[1]).filter(d => !d.startsWith(ziel + '/'));

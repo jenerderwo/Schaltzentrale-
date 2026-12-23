@@ -17,6 +17,6 @@ for (const x of EXPERIMENTE) test(`Experiment ${x.id} ist vollständig angemelde
   assert.ok(['uebersicht', 'werkstatt', 'urlaub'].includes(x.bereich) && m.name.length <= 20 && typeof m.seite === 'function');
   for (const h of m.hosts || []) assert.ok(csp.includes(h), h + ' fehlt in der Sicherheitsregel');
   for (const d of fs.readdirSync(new URL(`../labor/${x.id}/`, import.meta.url), { recursive: true }).map(String)) {
-    if (/\.(js|css|svg|png|json)$/.test(d) && !d.endsWith('.test.js')) assert.ok(sw.includes(`'labor/${x.id}/${d}'`), `${d} fehlt in sw.js`);
+    if (/\.(js|css|svg|png|json)$/.test(d) && !d.endsWith('.test.js') && !d.endsWith('-nachbau.js')) assert.ok(sw.includes(`'labor/${x.id}/${d}'`), `${d} fehlt in sw.js`);
   }
 });

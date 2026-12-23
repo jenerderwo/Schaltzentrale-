@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { belegt, luecken, wochenblick } from './logik.js';
+import { belegt, kartenlage, luecken, wochenblick } from './logik.js';
 const H = new Date(2026, 11, 14, 10, 7);
 const T = (titel, tag, von, bis, mehr) => ({ id: titel, titel, beginn: `2026-12-${tag}T${von}`, ende: `2026-12-${tag}T${bis}`, ganztags: false, ort: '', text: '', farbe: '', ...mehr });
 test('Überlappendes zählt einmal', () => {
@@ -22,4 +22,11 @@ test('sieben Tage; ungeladene Tage gelten nicht als frei', () => {
 test('mit geladener Woche, und ganz ohne Daten', () => {
   assert.ok(wochenblick({ termine: [], termineBis: '2026-12-20' }, H).every(t => t.kalender && t.freiMin > 0));
   assert.ok(wochenblick({}, H).every(t => !t.kalender && !t.aufgaben.length));
+});
+test('Karte: sonntags die Woche, abends nur ein voller Tag mit Verschiebbarem', () => {
+  const st = { termineBis: '2026-12-26', aufgaben: [{ faellig: '2026-12-15' }], termine: [T('B', 15, '08:00', '18:00'), T('C', 21, '08:00', '12:00'), T('D', 22, '08:00', '18:00'), { ...T('Reise', 23, '00:00', '00:00'), beginn: '2026-12-23', ende: '2026-12-26', ganztags: true }, T('E', 26, '09:00', '10:00')] };
+  const um = (t, h, s = st) => { const j = new Date(2026, 11, t, h); return kartenlage(wochenblick(s, j), j); };
+  assert.equal(um(14, 10), null); assert.equal(um(14, 18).aufgaben, 1); assert.equal(um(15, 18), null);
+  assert.equal(um(14, 18, { ...st, aufgaben: [{ faellig: '2026-12-15', serie: true }, { faellig: '2026-12-15T10:00' }] }), null);
+  const so = um(20, 13); assert.deepEqual([so.voll.datum, so.luft.datum], ['2026-12-22', '2026-12-26']); assert.equal(um(20, 9), null); assert.equal(um(20, 13, {}), null);
 });

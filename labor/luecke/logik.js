@@ -16,6 +16,8 @@ export function dauerVon(aufgabe, eigene = {}) {
   if (eigene[aufgabe.id]) return { min: eigene[aufgabe.id], geschaetzt: false };
   return { min: SCHAETZUNG.find(([re]) => re.test(aufgabe.inhalt))?.[1] || 30, geschaetzt: true };
 }
+/** Auf „Heute“ nur eine echte Lücke: tagsüber, höchstens drei Stunden, danach kommt noch etwas. Freie Tage und Abende bleiben in Ruhe. */
+export const istLuecke = (f, minute) => !!f.naechste && f.frei > 0 && f.frei <= 180 && minute >= 8 * 60 && minute < 20 * 60;
 /** Freie Zeit ab jetzt. zeilen = Zeilen aus tagesplan. → { frei: Minuten, bis, naechste } oder { frei: 0, laeuft } */
 export function freieZeit(zeilen, minute) {
   const laeuft = zeilen.find(z => z.von <= minute && minute < z.bis);

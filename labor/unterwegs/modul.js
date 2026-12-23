@@ -1,4 +1,4 @@
-import { ankunftText, countdown, liveAnfrage, liveSinnvoll, naechster, wegeAm, zuSpaet } from './logik.js';
+import { ankunftText, countdown, fuerKarte, liveAnfrage, liveSinnvoll, naechster, wegeAm, zuSpaet } from './logik.js';
 import { orteAus, ortsUrl, rat, stunden, vorhersageUrl, wetterFuer } from './wetter.js';
 import { auswahl, lage } from './fahrplan.js';
 import { tagPlus } from '../../logik/aufgaben.js';
@@ -159,7 +159,7 @@ export default {
   karte(flaeche, w) {
     const zeichne = () => {
       const s = k.lies(), { n, stand } = s;
-      if (!n) { flaeche.replaceChildren(); return; } // leer: Die App blendet die Karte aus
+      if (!fuerKarte(n, s.jetzt)) { flaeche.replaceChildren(); return; } // leer: Die App blendet die Karte aus
       const c = countdown(n, s.jetzt, plan(stand)), warnung = stand ? zuSpaet(n.weg, stand.ankunft) : '';
       flaeche.innerHTML = `<b>${w.esc(n.weg.titel)}</b><div>${n.tag === 'morgen' ? `${w.esc(c.klein.replace('zuerst', 'um ' + c.gross))}` : n.unterwegs ? w.esc(c.klein) : `in ${w.esc(c.gross)} (${hm(n.weg.von)})`}${n.weg.wetter ? ` · ${w.esc(n.weg.wetter.text)}` : ''}</div>${stand && stand.stand !== 'unbekannt' ? `<div class="${ERNST.includes(stand.stand) || warnung ? 'ernst' : 'sub'}">${w.esc(stand.text)}${warnung ? ' ' + w.esc(warnung) : ''}</div>` : ''}`;
     };

@@ -72,6 +72,8 @@ export function schreibeWerte(art, werte) {
   return FRAGEN[art].filter(f => werte[f]).map(f => `${FELDER[f].name} ${String(werte[f]).replace('.', ',')}`).join(' · ');
 }
 export const artJetzt = (jetzt) => jetzt.getHours() < 14 ? 'morgens' : 'abends'; // Grenze wie im Check-in-Ablauf
+/** Auf „Heute“ wird nur erinnert, wenn es passt: bis mittags und ab 20 Uhr. */
+export const erinnern = jetzt => jetzt.getHours() < 12 || jetzt.getHours() >= 20;
 /** Zeilen aus der Tabelle und vom Gerät. Was auf dem Gerät noch wartet, ist neuer und gilt. */
 export function zusammen(tabelle, geraet) {
   const r = new Map();

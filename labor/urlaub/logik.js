@@ -32,10 +32,10 @@ const gleich = (a, b) => kurz(a).toLowerCase() === kurz(b).toLowerCase();
 export function mitWartenden(gedeutet, warten) {
   const listen = gedeutet.listen.map(l => ({ ...l, dinge: l.dinge.map(d => ({ ...d })) }));
   for (const b of warten) {
-    const l = listen.find(x => x.name === b.liste);
+    const hier = listen.filter(x => x.name === b.liste), l = hier[0];
     if (!l) continue;
     if (b.art === 'neu' && !l.dinge.some(d => gleich(d.text, b.text))) l.dinge.push({ text: b.text, roh: b.text, nr: Infinity, da: false, wartet: true });
-    if (b.art === 'haken') { const d = l.dinge.find(x => x.roh === b.roh && x.nr === b.nr) || l.dinge.find(x => x.roh === b.roh); if (d) { d.da = b.an; d.wartet = true; } }
+    if (b.art === 'haken') { const d = hier.flatMap(x => x.dinge).filter(x => x.roh === b.roh).sort((x, y) => Math.abs(x.nr - b.nr) - Math.abs(y.nr - b.nr))[0]; if (d) { d.da = b.an; d.wartet = true; } }
   }
   return { ...gedeutet, listen };
 }

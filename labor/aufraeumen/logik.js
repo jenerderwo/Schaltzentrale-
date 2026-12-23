@@ -2,10 +2,11 @@
 import { gruppieren, kurzDatum, tagPlus } from '../../logik/aufgaben.js';
 
 export const ABEND_AB = 18;
-/** Was liegen geblieben ist: Überfälliges (ältestes zuerst), abends auch Heutiges, dann ohne Datum. */
+/** Was liegen geblieben ist: Überfälliges (ältestes zuerst), abends auch Heutiges (außer es hat noch eine spätere Uhrzeit), dann ohne Datum. */
 export function liegtAn(aufgaben, jetzt) {
+  const uhr = String(jetzt.getHours()).padStart(2, '0') + ':' + String(jetzt.getMinutes()).padStart(2, '0');
   const g = gruppieren((aufgaben || []).filter(t => !t.wartet), jetzt);
-  return [...g.ueber, ...(jetzt.getHours() >= ABEND_AB ? g.heute : []), ...g.ohne];
+  return [...g.ueber, ...(jetzt.getHours() >= ABEND_AB ? g.heute.filter(t => !(t.faellig.length > 10 && t.faellig.slice(11, 16) > uhr)) : []), ...g.ohne];
 }
 
 const bisWochentag = (ziel, jetzt) => (ziel - jetzt.getDay() + 7) % 7 || 7;

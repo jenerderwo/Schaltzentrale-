@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { beobachtungen, jeTag, leseWerte, schreibeWerte, verlauf, vergleich, wochentage, zusammen } from './logik.js';
+import { erinnern, beobachtungen, jeTag, leseWerte, schreibeWerte, verlauf, vergleich, wochentage, zusammen } from './logik.js';
 import { tagPlus } from '../../logik/aufgaben.js';
 const H = new Date(2026, 11, 14, 9);
 test('liest die Schreibweise der Tabelle, Unsinn fällt weg', () => {
@@ -45,3 +45,4 @@ test('Tabelle und Gerät zusammen: das Gerät ergänzt, was die Tabelle nicht ha
   assert.deepEqual(zusammen([['2026-12-13', 'morgens', 'Schlaf 5']], [['2026-12-13', 'morgens', 'Schlaf 7'], ['2026-12-14', 'morgens', 'Schlaf 8']]).length, 2);
   assert.equal(zusammen([['2026-12-13', 'morgens', 'Schlaf 5']], [['2026-12-13', 'morgens', 'Schlaf 7']])[0][2], 'Schlaf 7');
 });
+test('Erinnert morgens und spät abends, dazwischen nicht', () => assert.deepEqual([7, 12, 17, 20, 23].map(h => erinnern(new Date(2026, 0, 1, h))), [true, false, false, true, true]));

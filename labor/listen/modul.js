@@ -1,7 +1,7 @@
 // Wunschliste und Verkaufen-Vorrat. Gespeichert wird in Todoist (Projekt „Listen“), hier wird nur angezeigt und geführt.
 import * as L from './logik.js';
 
-const FRIST = 5000;
+const FRIST = 5000, WIEDER = 30000;
 const EINSTELLEN = 'https://www.kleinanzeigen.de/p-anzeige-aufgeben.html', MEINE = 'https://www.kleinanzeigen.de/m-meine-anzeigen.html';
 const FEHLER = {
   einstellung: 'Im Google-Skript fehlt noch die Angabe, wo deine Listen liegen.',
@@ -10,11 +10,13 @@ const FEHLER = {
 };
 
 let nachlauf;
+const versucht = new Set(); // schon gesendet, aber ohne Ergebnis: nicht pausenlos wiederholen
 const warteliste = w => w.speicher.lies('_warten', []);
 /** Schickt alles, dessen Frist um ist. Was nicht ankommt, bleibt gemerkt. → Antwort des Skripts, bei „weg“ mit dem betroffenen Eintrag */
 async function sende(w) {
   const s = w.speicher, senden = warteliste(w).filter(b => b.ab <= Date.now());
   const r = await w.skript({ befehle: senden });
+  senden.forEach(b => versucht.add(b.uuid));
   if (r?.fehler) return r;
   if (!r?.eintraege) throw new Error('alt');
   const fertig = senden.filter(b => r.ergebnisse?.[b.uuid]);
@@ -64,12 +66,12 @@ export default {
           gut = true;
         } while (nochmal);
       } catch { meldung = s.lies('_stand') ? FEHLER.netz : FEHLER.neu; }
-      finally { laedt = false; if (!w.ende.aborted) { zeichne(); if (gut) planen(); } }
+      finally { laedt = false; if (!w.ende.aborted) { zeichne(); planen(gut ? 50 : WIEDER); } }
     }
-    function planen() {
+    function planen(sofort = 50) {
       clearTimeout(uhr);
       const l = warten();
-      if (l.length) uhr = setTimeout(hole, Math.max(50, Math.min(...l.map(b => b.ab)) - Date.now() + 50));
+      if (l.length) uhr = setTimeout(hole, Math.min(...l.map(b => versucht.has(b.uuid) ? WIEDER : Math.max(sofort, b.ab - Date.now() + 50))));
     }
     function aendern(b, text, dazu) {
       const uuid = crypto.randomUUID();

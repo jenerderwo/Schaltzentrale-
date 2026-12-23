@@ -21,6 +21,10 @@ export function naechster(heute, morgen, jetzt) {
   return morgen.length ? { weg: morgen[0], tag: 'morgen', unterwegs: false } : null;
 }
 
+export const KARTE_VORHER = 180, ABENDS = 15 * 60;
+/** Auf „Heute“ nur, was bald ansteht; morgen erst ab dem Nachmittag. Alles andere steht schon in der Zeitleiste. */
+export const fuerKarte = (n, jetzt) => !!n && (n.tag === 'morgen' ? jetzt >= ABENDS : n.weg.von - jetzt <= KARTE_VORHER);
+
 /** ankunft: Minute aus den Live-Daten, null = ungewiss, weggelassen = nach Plan */
 export function countdown({ weg, tag, unterwegs }, jetzt, ankunft = weg.bis) {
   if (tag === 'morgen') return { gross: hm(weg.von), klein: `Morgen zuerst${weg.wecker !== undefined ? `, Weckzeit ${hm(weg.wecker)}` : ''}` };

@@ -241,12 +241,19 @@ function labor_urlaub(anfrage) {
   const sperre = LockService.getScriptLock();
   if (!sperre.tryLock(15000)) return { fehler: 'besetzt' };
   try {
-    if (labor_urlaub_dokumente_().every(function (d) { return d.id !== anfrage.id; })) return { fehler: 'unbekannt' };
+    if (!labor_urlaub_erlaubt_(anfrage.id)) return { fehler: 'unbekannt' };
     const ergebnisse = {};
     let doc = DocumentApp.openById(anfrage.id);
     if ((anfrage.befehle || []).length) {
-      anfrage.befehle.forEach(function (b) { ergebnisse[b.uuid] = labor_urlaub_befehl_(doc.getBody(), b); });
+      // Kam die Antwort beim letzten Mal nicht an, schickt die App denselben Befehl noch einmal. Er darf nicht überschreiben, was andere seitdem geändert haben.
+      const merker = CacheService.getScriptCache();
+      anfrage.befehle.forEach(function (b) {
+        const schon = merker.get('urlaub-' + b.uuid);
+        if (schon) { ergebnisse[b.uuid] = schon; return; }
+        try { ergebnisse[b.uuid] = labor_urlaub_befehl_(doc.getBody(), b); } catch (err) { console.error(err); } // ohne Ergebnis versucht es die App wieder
+      });
       doc.saveAndClose();
+      Object.keys(ergebnisse).forEach(function (u) { merker.put('urlaub-' + u, ergebnisse[u], 21600); });
       doc = DocumentApp.openById(anfrage.id); // frisch, samt dem, was andere inzwischen geschrieben haben
     }
     return { id: anfrage.id, titel: doc.getName(), url: doc.getUrl(), absaetze: labor_urlaub_absaetze_(doc.getBody()), ergebnisse: ergebnisse };
@@ -260,13 +267,22 @@ function labor_urlaub_einstellung_() {
   return { suche: e.suche || 'Packliste', dokumente: e.dokumente || [] };
 }
 
+/** Direkt nachgesehen statt gesucht: Drives Suche findet ein neues Dokument erst mit Verzögerung. */
+function labor_urlaub_erlaubt_(id) {
+  const e = labor_urlaub_einstellung_();
+  let datei = null;
+  try { datei = DriveApp.getFileById(String(id)); } catch (err) { return false; }
+  return !datei.isTrashed() && datei.getMimeType() === 'application/vnd.google-apps.document' && (e.dokumente.indexOf(id) >= 0 || datei.getName().toLowerCase().indexOf(e.suche.toLowerCase()) >= 0);
+}
+
 /** Zuletzt bearbeitete zuerst */
 function labor_urlaub_dokumente_() {
   const e = labor_urlaub_einstellung_(), gesehen = {};
   const merke = function (d) { if (!d.isTrashed()) gesehen[d.getId()] = { id: d.getId(), titel: d.getName(), geaendert: d.getLastUpdated().getTime() }; };
   const treffer = DriveApp.searchFiles('title contains "' + e.suche.replace(/["\\]/g, '') + '" and mimeType = "application/vnd.google-apps.document" and trashed = false');
   for (let i = 0; i < 30 && treffer.hasNext(); i++) merke(treffer.next());
-  e.dokumente.forEach(function (id) { try { merke(DriveApp.getFileById(id)); } catch (err) { console.error(err); } });
+  const neu = CacheService.getScriptCache().get('urlaub-neu');
+  e.dokumente.concat(neu ? [neu] : []).forEach(function (id) { try { merke(DriveApp.getFileById(id)); } catch (err) { console.error(err); } });
   return Object.keys(gesehen).map(function (k) { return gesehen[k]; }).sort(function (a, b) { return b.geaendert - a.geaendert; });
 }
 
@@ -305,21 +321,49 @@ function labor_urlaub_absaetze_(body) {
 
 function labor_urlaub_kurz_(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
 
-/** Nummer des Absatzes mit genau diesem Text, am nächsten an der alten Stelle; -1, wenn es ihn nicht mehr gibt */
-function labor_urlaub_finde_(body, text, nr) {
-  let beste = -1;
+/** Ohne getippten Haken oder Strich davor */
+function labor_urlaub_nackt_(s) { return s.replace(/^(?:[✓✔☑✅☐•*-]|\[ ?x? ?\]|x(?=\s))\s*/i, ''); }
+
+/** Alle Zeilen mit Inhalt: { i, text, titel: beginnt eine Liste, liste: Name der Liste, zu der sie gehört } */
+function labor_urlaub_zeilen_(body) {
+  const r = [];
+  let liste = '';
   for (let i = 0; i < body.getNumChildren(); i++) {
-    const a = labor_urlaub_text_(body.getChild(i));
-    if (a && labor_urlaub_kurz_(a.getText()) === text && (beste < 0 || Math.abs(i - nr) < Math.abs(beste - nr))) beste = i;
+    const a = labor_urlaub_text_(body.getChild(i)), s = a && labor_urlaub_kurz_(a.getText());
+    if (!s) continue;
+    const titel = a.getHeading() !== DocumentApp.ParagraphHeading.NORMAL || /^[^:]{1,40}:$/.test(s);
+    if (titel) liste = s.replace(/:$/, '');
+    r.push({ i: i, text: s, titel: titel, liste: liste });
   }
-  return beste;
+  return r;
+}
+function labor_urlaub_naechste_(zeilen, nr) {
+  return zeilen.reduce(function (beste, z) { return !beste || Math.abs(z.i - nr) < Math.abs(beste.i - nr) ? z : beste; }, null);
 }
 
-/** 'ok' | 'weg' (Zeile wurde inzwischen geändert oder gelöscht). Zweimal ausgeführt ändert sich nichts weiter. */
+/**
+ * Die gemeinte Zeile oder null. Gleicher Text in derselben Liste, am nächsten an der alten Stelle. In einer anderen Liste nur,
+ * wenn es den Text beim Antippen ein einziges Mal gab (b.einzig): Dann wurde die Zeile verschoben und ist nicht eine andere mit gleichem Namen.
+ */
+function labor_urlaub_finde_(body, b) {
+  const dinge = labor_urlaub_zeilen_(body).filter(function (z) { return !z.titel; });
+  const passt = [
+    function (z) { return z.text === b.roh; },
+    function (z) { return labor_urlaub_nackt_(z.text) === labor_urlaub_nackt_(b.roh); } // inzwischen kam ein Haken davor oder weg
+  ];
+  for (let k = 0; k < 2; k++) {
+    const l = dinge.filter(passt[k]), hier = l.filter(function (z) { return z.liste === b.liste || !z.liste; });
+    if (hier.length) return labor_urlaub_naechste_(hier, b.nr);
+    if (l.length === 1 && b.einzig) return l[0];
+  }
+  return null;
+}
+
+/** 'ok' | 'weg' (Zeile wurde inzwischen geändert oder gelöscht) | 'auf:<Liste>' (gewünschte Liste gibt es nicht mehr, steht jetzt dort) */
 function labor_urlaub_befehl_(body, b) {
   if (b.art === 'haken') {
-    const i = labor_urlaub_finde_(body, b.roh, b.nr);
-    if (i < 0) return 'weg';
+    const z = labor_urlaub_finde_(body, b), i = z ? z.i : -1;
+    if (!z) return 'weg';
     const absatz = labor_urlaub_text_(body.getChild(i)), t = absatz.editAsText();
     const zeichen = /^\s*(?:[✓✔☑✅]|\[x\]|x(?=\s))\s*/i.exec(t.getText());
     if (!b.an && zeichen && zeichen[0].length < t.getText().length) t.deleteText(0, zeichen[0].length - 1);
@@ -327,26 +371,26 @@ function labor_urlaub_befehl_(body, b) {
     return 'ok';
   }
   if (b.art === 'neu') {
-    const text = labor_urlaub_kurz_(b.text).slice(0, 200);
-    const kopf = labor_urlaub_finde_(body, b.titel, b.nr);
-    if (!text || kopf < 0) return 'weg';
-    // Liste reicht bis zur nächsten Überschrift. Eingefügt wird nach ihrem letzten Ding.
-    let letzte = kopf;
-    for (let i = kopf + 1; i < body.getNumChildren(); i++) {
-      const a = labor_urlaub_text_(body.getChild(i)), s = a && labor_urlaub_kurz_(a.getText());
-      if (!s) continue;
-      if (a.getHeading() !== DocumentApp.ParagraphHeading.NORMAL || /^[^:]{1,40}:$/.test(s)) break;
-      if (s.toLowerCase() === text.toLowerCase()) return 'ok'; // steht schon da
-      letzte = i;
+    const text = labor_urlaub_kurz_(b.text).slice(0, 200), zeilen = labor_urlaub_zeilen_(body);
+    if (!text) return 'weg';
+    // Heißt die Liste inzwischen anders, kommt es auf die, die jetzt an ihrer Stelle steht. Getipptes geht nie verloren.
+    const koepfe = zeilen.filter(function (z) { return z.titel; }), gleiche = koepfe.filter(function (z) { return z.text === b.titel; });
+    const ziel = labor_urlaub_naechste_(gleiche.length ? gleiche : koepfe, b.nr), antwort = ziel && !gleiche.length ? 'auf:' + ziel.liste : 'ok';
+    // Eine Liste reicht bis zur nächsten Überschrift. Eingefügt wird nach ihrem letzten Ding.
+    const kopf = ziel ? ziel.i : -1;
+    let letzte = ziel ? kopf : body.getNumChildren() - 1;
+    for (let k = ziel ? zeilen.indexOf(ziel) + 1 : 0; k < zeilen.length && (!ziel || !zeilen[k].titel); k++) {
+      if (labor_urlaub_nackt_(zeilen[k].text).toLowerCase() === text.toLowerCase()) return antwort; // steht schon da
+      letzte = zeilen[k].i;
     }
     const vorbild = labor_urlaub_text_(body.getChild(letzte));
     let neu;
-    if (letzte > kopf && vorbild.getType() === DocumentApp.ElementType.LIST_ITEM) {
+    if (letzte > kopf && vorbild && vorbild.getType() === DocumentApp.ElementType.LIST_ITEM) {
       neu = body.insertListItem(letzte + 1, vorbild.copy());
       neu.setText(text);
     } else neu = body.insertParagraph(letzte + 1, text);
     neu.editAsText().setStrikethrough(false).setUnderline(false).setBold(false);
-    return 'ok';
+    return antwort;
   }
   return 'weg';
 }
@@ -364,6 +408,7 @@ function labor_urlaub_anlegen_(anfrage) {
     p.editAsText().setUnderline(/^[^:]{1,40}:$/.test(s));
   });
   doc.saveAndClose();
+  CacheService.getScriptCache().put('urlaub-neu', doc.getId(), 21600);
   return { id: doc.getId(), titel: titel, url: doc.getUrl() };
 }
 

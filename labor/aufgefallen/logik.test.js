@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pruefe, pruefeTag, REGELN } from './logik.js';
+import { fuerKarte, pruefe, pruefeTag, REGELN } from './logik.js';
 const H = '2027-01-05', M = '2027-01-06';
 let nr = 0;
 const T = (titel, von, bis, mehr = {}, tag = H) => ({ id: 'x' + ++nr, titel, beginn: `${tag}T${von}`, ende: `${tag}T${bis}`, ganztags: false, ort: 'Ort ' + titel, text: '', farbe: '', ...mehr });
@@ -74,6 +74,17 @@ test('Vorbei ist vorbei; Regeln und einzelne Funde lassen sich ausblenden; Reihe
   assert.deepEqual(pruefe(d, { jetzt: 700 }).map(x => x.regel), ['ort']);
   assert.deepEqual(pruefe(d, { jetzt: 0, aus: ['ort'] }).map(x => x.regel), ['termine']);
   assert.deepEqual(pruefe(d, { jetzt: 0, weg: [pruefe(d, { jetzt: 0 })[0].key] }).map(x => x.regel), ['ort']);
+});
+test('Karte: morgen erst ab 15 Uhr, nur Wichtiges', () => {
+  const d = { heute: H, termine: [T('Kino', '19:00', '21:00', { ort: '' }), T('A', '09:00', '10:00', {}, M), T('B', '09:30', '11:00', {}, M)] }, k = jetzt => fuerKarte(pruefe(d, { jetzt }), jetzt).map(x => x.regel);
+  assert.deepEqual([k(410), k(899)], [[], []]);
+  assert.deepEqual(k(900), ['termine', 'wecker']);
+  assert.deepEqual(fuerKarte([{ schwere: 3, tag: 'heute', app: true }], 1000), []);
+});
+test('Fehlende Weckzeit widerspricht dem Standardweg nicht', () => {
+  const d = { heute: H, termine: [T('B', '08:00', '09:00', {}, M)] }, text = x => pruefe({ ...d, ...x }, { jetzt: 1200 })[0].text;
+  assert.match(text({}), /^Morgen beginnt „B“ um 8:00\./);
+  assert.match(text({ standards: [{ von: 'Zuhause', nach: 'Ort B', beginn: '', nachEnde: '', wegzeit: 40 }] }), /^Morgen gehst du etwa um 7:20 los\./);
 });
 test('alte Daten', () => {
   assert.deepEqual(pruefe({ heute: H }, { jetzt: 0, alter: 179 }), []);

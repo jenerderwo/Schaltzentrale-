@@ -1,6 +1,6 @@
 import { parse } from '../../logik/parse.js';
 import { kurzDatum, neueFaelligkeit, wannText } from '../../logik/aufgaben.js';
-import { alter, liegtAn, ziele } from './logik.js';
+import { ABEND_AB, alter, liegtAn, ziele } from './logik.js';
 
 export default {
   id: 'aufraeumen', name: 'Aufräumen',
@@ -59,9 +59,9 @@ export default {
     w.beiAenderung(zeichne);
     zeichne();
   },
-  /** Leer, solange es sich nicht lohnt */
+  /** Erst abends und wenn es sich lohnt */
   karte(flaeche, w) {
-    const zeichne = () => { const n = liegtAn(w.daten().aufgaben, new Date()).length; flaeche.textContent = n >= 3 ? `${n} Aufgaben warten auf eine Entscheidung.` : ''; };
+    const zeichne = () => { const jetzt = new Date(), n = liegtAn(w.daten().aufgaben, jetzt).length; flaeche.textContent = n >= 3 && jetzt.getHours() >= ABEND_AB ? `${n} Aufgaben warten auf eine Entscheidung.` : ''; };
     w.beiAenderung(zeichne);
     zeichne();
   }

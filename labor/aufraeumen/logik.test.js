@@ -7,6 +7,7 @@ const alle = [A('ohne'), A('heute', '2026-12-14'), A('alt', '2026-12-01'), A('ne
 test('Reihenfolge, Heutiges erst abends', () => {
   assert.deepEqual(liegtAn(alle, V).map(t => t.id), ['alt', 'neu', 'ohne']);
   assert.deepEqual(liegtAn(alle, N).map(t => t.id), ['alt', 'neu', 'heute', 'ohne']);
+  assert.deepEqual(liegtAn([A('kommt', '2026-12-14T21:00'), A('vorbei', '2026-12-14T17:00')], N).map(t => t.id), ['vorbei']);
   assert.deepEqual(liegtAn(undefined, V), []);
 });
 test('ruhigster Tag: der früheste mit den wenigsten', () => assert.deepEqual(ruhigsterTag([A('x', '2026-12-15'), A('y', '2026-12-16T10:00')], V), { datum: '2026-12-17', zahl: 0 }));

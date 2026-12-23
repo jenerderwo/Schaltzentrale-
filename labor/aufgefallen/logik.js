@@ -9,7 +9,7 @@ export const FRUEHER_AB = 45;
 export const ESSEN_AB = 8 * 60;      // so lange ohne Lücke gilt der Tag als dicht
 export const LUECKE = 20;
 export const VERALTET_AB = 3 * 60;
-const ABENDS = 15 * 60;              // ab dann lohnt der Blick auf den Wecker von morgen
+export const ABENDS = 15 * 60;       // ab dann lohnt der Blick auf morgen
 
 // app: Das zeigt „Heute“ schon selbst, die Karte wiederholt es nicht.
 export const REGELN = [
@@ -99,12 +99,18 @@ export function pruefeNacht(daten, heute, morgen, jetzt) {
   const wH = weck(h), wM = weck(m), melde = (regel, text) => r.push({ regel, bis: 1440, key: `${regel}|${morgen}`, text });
   if (jetzt < ABENDS) return r;
   const erster = tagestermine(termine, morgen).find(t => t.art === 'termin' || t.art === 'schule');
-  if (wM === undefined && erster && erster.von < 720 && ortVon(erster, orte) !== (tage[morgen]?.start || 'Zuhause')) melde('wecker', `Morgen beginnt „${erster.titel}“ um ${hm(erster.von)}. Es gibt noch keine Weckzeit, weil die Abfahrt fehlt.`);
+  if (wM === undefined && erster && erster.von < 720 && ortVon(erster, orte) !== (tage[morgen]?.start || 'Zuhause')) {
+    const los = m.zeilen.find(z => z.art === 'weg' && z.von < erster.von);
+    melde('wecker', `Morgen ${los ? `gehst du etwa um ${hm(los.von)} los` : `beginnt „${erster.titel}“ um ${hm(erster.von)}`}. Eine Weckzeit gibt es erst, wenn du bei „Wege klären“ eine Abfahrt einträgst.`);
+  }
   if (wM !== undefined && wH !== undefined && wH - wM >= FRUEHER_AB) melde('frueher', `Die Weckzeit ist morgen ${hm(wM)}, ${dauer(wH - wM)} früher als heute.`);
   const schluss = Math.max(0, ...h.zeilen.map(z => z.bis));
   if (wM !== undefined && schluss && 1440 - schluss + wM < NACHT_MIN) melde('nacht', `Du bist heute bis ${schluss >= 1440 ? 'nach Mitternacht' : hm(schluss)} unterwegs, morgen ist die Weckzeit ${hm(wM)}. Dir bleiben nur ${dauer(1440 - schluss + wM)} dazwischen.`);
   return r;
 }
+
+/** Für die Karte: nur Wichtiges, nichts, was „Heute“ schon selbst zeigt, und morgen erst ab dem Nachmittag. */
+export const fuerKarte = (funde, jetzt) => funde.filter(x => x.schwere > 1 && !x.app && (x.tag === 'heute' || jetzt >= ABENDS));
 
 const morgenVon = tag => { const d = new Date(tag + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 /**

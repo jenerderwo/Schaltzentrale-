@@ -1,6 +1,6 @@
 import { neueFaelligkeit, tagPlus, kurzDatum } from '../../logik/aufgaben.js';
 import { dauer, hm } from '../../logik/tag.js';
-import { BIS, VON, wochenblick } from './logik.js';
+import { BIS, kartenlage, VON, wochenblick } from './logik.js';
 
 const FRISCH = 30 * 60000; // so lange gilt der geladene Kalender
 const zahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
@@ -67,11 +67,11 @@ export default {
     zeichne();
     laden(w).then(m => { if (w.ende.aborted) return; meldung = m; zeichne(); });
   },
+  /** Leer, solange es nichts zu planen gibt */
   karte(flaeche, w) {
     const zeichne = () => {
-      const woche = wochenblick(stand(w), new Date()), da = woche.slice(1).filter(t => t.kalender), morgen = woche[1];
-      const voll = da.length > 2 && da.reduce((a, b) => b.minuten > a.minuten ? b : a), luft = da.length > 2 && da.reduce((a, b) => b.freiMin > a.freiMin ? b : a);
-      flaeche.innerHTML = voll && voll.minuten ? `Am vollsten ist <b>${kurzDatum(voll.datum)}</b>, am meisten Luft hat <b>${kurzDatum(luft.datum)}</b>` : `Morgen: ${kurz(morgen) || 'noch nichts geplant'}.`;
+      const k = kartenlage(wochenblick(stand(w), new Date()), new Date());
+      flaeche.innerHTML = !k ? '' : k.art === 'morgen' ? `Morgen ist voll, und ${k.aufgaben === 1 ? 'eine Aufgabe liegt' : `${k.aufgaben} Aufgaben liegen`} auch noch darauf.` : `Am vollsten wird <b>${kurzDatum(k.voll.datum)}</b>${k.luft ? `, am meisten Luft hat <b>${kurzDatum(k.luft.datum)}</b>` : ''}`;
     };
     w.beiAenderung(zeichne);
     zeichne();
