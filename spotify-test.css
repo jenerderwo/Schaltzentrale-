@@ -1,0 +1,8 @@
+body{overflow:auto}
+main{padding:20px 16px 60px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
+input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1.5px solid var(--hair);background:var(--wash);color:var(--ink);min-height:46px}
+.adresse{background:var(--wash);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere;user-select:all}
+.song{font-size:20px;font-weight:700;background:var(--claywash);border-radius:14px;padding:14px;margin:8px 0 0}
+.protokoll{padding-left:0;list-style:none;font-size:14px;color:var(--soft)}
+.protokoll li{border-top:1px solid var(--hair);padding:6px 0}
