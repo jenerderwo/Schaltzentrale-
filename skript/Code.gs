@@ -39,6 +39,12 @@ function abgleich(befehle) {
     console.error(err);
     antwort.fehler = err.art || 'intern';
   }
+  try {
+    antwort.termine = termineLesen();
+  } catch (err) {
+    console.error(err);
+    antwort.kalenderFehler = true;
+  }
   antwort.dauer = Date.now() - beginn;
   return antwort;
 }
@@ -131,6 +137,35 @@ function alsTodoistBefehl(b) {
   throw new Error('Unbekannter Befehl: ' + b.art);
 }
 
+// ---------- Kalender (nur lesen) ----------
+/** Termine von heute und morgen aus allen Kalendern in den Einstellungen. Gedeutet werden sie in der App (logik/tag.js). */
+function termineLesen() {
+  const heute = new Date();
+  heute.setHours(0, 0, 0, 0);
+  const ende = new Date(heute);
+  ende.setDate(ende.getDate() + 2);
+  const alle = [];
+  EINSTELLUNGEN.kalender.forEach(function (id) {
+    const kalender = CalendarApp.getCalendarById(id);
+    if (!kalender) throw new Error('Kalender nicht gefunden: ' + id);
+    kalender.getEvents(heute, ende).forEach(function (t) {
+      const ganztags = t.isAllDayEvent();
+      const form = ganztags ? 'yyyy-MM-dd' : "yyyy-MM-dd'T'HH:mm";
+      alle.push({
+        id: t.getId(),
+        titel: t.getTitle(),
+        beginn: Utilities.formatDate(ganztags ? t.getAllDayStartDate() : t.getStartTime(), ZEITZONE, form),
+        ende: Utilities.formatDate(ganztags ? t.getAllDayEndDate() : t.getEndTime(), ZEITZONE, form),
+        ganztags: ganztags,
+        ort: t.getLocation() || '',
+        text: t.getDescription() || '',
+        farbe: t.getColor() || ''
+      });
+    });
+  });
+  return alle;
+}
+
 // ---------- Hilfen ----------
 function eigenschaft(name) {
   return PropertiesService.getScriptProperties().getProperty(name);
@@ -150,6 +185,6 @@ function schluesselErzeugen() {
 
 /** Liest nur, ändert nichts. */
 function pruefen() {
-  console.log('Kalender: OK (' + CalendarApp.getDefaultCalendar().getEventsForDay(new Date()).length + ' Termine heute)');
+  console.log('Kalender: OK (' + termineLesen().length + ' Termine heute und morgen)');
   console.log('Todoist: OK (' + aufgabenLesen().length + ' Aufgaben sichtbar)');
 }

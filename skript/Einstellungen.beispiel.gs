@@ -4,6 +4,7 @@
  */
 const EINSTELLUNGEN = {
   heuteSeite: 'https://example.com/heute',
+  kalender: ['name@example.com'],
   ausgeblendeteProjekte: ['TODOIST-PROJEKT-ID'],
   kacheln: {
     uebersicht: [{ gruppe: 'Planung', kacheln: [{ name: 'Kalender', info: 'Termine', url: 'https://calendar.google.com' }] }],

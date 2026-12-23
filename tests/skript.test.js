@@ -4,14 +4,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-function lade(antworten = {}) {
+function lade(antworten = {}, kalender = () => ({ getEvents: () => [] })) {
   const anfragen = [];
   const c = vm.createContext({
     console: { log() {}, error() {} },
-    EINSTELLUNGEN: { heuteSeite: 'https://example.com', ausgeblendeteProjekte: ['LISTEN'], kacheln: { uebersicht: [], werkstatt: [] } },
+    EINSTELLUNGEN: { heuteSeite: 'https://example.com', ausgeblendeteProjekte: ['LISTEN'], kalender: ['K'], kacheln: { uebersicht: [], werkstatt: [] } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: n => ({ APP_SCHLUESSEL: 'geheim', TODOIST_TOKEN: ' t ' })[n] }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
-    Utilities: { formatDate: d => new Date(d.getTime() + 3600e3).toISOString().slice(0, 16) },
+    CalendarApp: { getCalendarById: kalender },
+    Utilities: { formatDate: (d, z, f) => new Date(d.getTime() + 3600e3).toISOString().slice(0, f.includes('HH') ? 16 : 10) },
     UrlFetchApp: { fetch(url, o) {
       const pfad = url.replace('https://api.todoist.com/api/v1', '');
       anfragen.push({ pfad, ...o });
@@ -74,4 +75,11 @@ test('Todoist-Fehler werden benannt, Ergebnisse gehen dabei nicht verloren', () 
   assert.equal(lade({ '/tasks?limit=200': () => [401, {}] }).post({ schluessel: 'geheim' }).fehler, 'todoist_anmeldung');
   const r = lade({ '/sync': syncOk, '/tasks?limit=200': () => [500, {}] }).post({ schluessel: 'geheim', befehle: [{ uuid: 'a', art: 'erledigt', id: '1' }] });
   assert.deepEqual([r.fehler, r.ergebnisse.a, r.aufgaben], ['todoist', 'ok', undefined]);
+});
+test('Kalender: Termine kommen in Ortszeit; ein Kalenderfehler hält die Aufgaben nicht auf', () => {
+  const termin = (o, ganztags) => ({ getId: () => 'i', getTitle: () => 'T', isAllDayEvent: () => ganztags, getStartTime: () => new Date(o[0]), getEndTime: () => new Date(o[1]), getAllDayStartDate: () => new Date(o[0]), getAllDayEndDate: () => new Date(o[1]), getLocation: () => '', getDescription: () => 'D', getColor: () => '' });
+  const s = lade(liste(), () => ({ getEvents: () => [termin(['2026-12-24T09:00:00Z', '2026-12-24T13:00:00Z'], false), termin(['2026-12-23T23:00:00Z', '2026-12-24T23:00:00Z'], true)] }));
+  assert.deepEqual(s.post({ schluessel: 'geheim' }).termine.map(t => [t.beginn, t.ende, t.ganztags]), [['2026-12-24T10:00', '2026-12-24T14:00', false], ['2026-12-24', '2026-12-25', true]]);
+  const r = lade(liste(), () => null).post({ schluessel: 'geheim' });
+  assert.deepEqual([r.kalenderFehler, r.termine, r.aufgaben], [true, undefined, []]);
 });

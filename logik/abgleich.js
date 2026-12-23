@@ -7,7 +7,7 @@ import { anwenden } from './aufgaben.js';
  * speichere(stand), stand (Startwert), geaendert(), melde(text)
  */
 export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, jetzt = Date.now }) {
-  const s = { aufgaben: null, kacheln: null, heuteSeite: '', zeit: 0, dauer: 0, befehle: [], ...stand };
+  const s = { aufgaben: null, termine: null, termineFehler: false, kacheln: null, heuteSeite: '', zeit: 0, dauer: 0, befehle: [], ...stand };
   let laeuft = null, fehler = '';
   const fertig = () => { speichere(s); geaendert(); };
 
@@ -25,6 +25,8 @@ export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, je
       else melde(b.art === 'neu' ? `„${b.inhalt}“ wurde nicht angelegt. Bitte anders schreiben.` : 'Todoist hat die Änderung nicht angenommen. Sie ist zurückgenommen.');
     }
     if (r.kacheln) { s.kacheln = r.kacheln; s.heuteSeite = r.heuteSeite; }
+    if (r.termine) s.termine = r.termine;
+    if (r.termine || r.kalenderFehler) s.termineFehler = !r.termine;
     if (r.aufgaben) { s.aufgaben = r.aufgaben; s.zeit = jetzt(); s.dauer = s.zeit - beginn; }
     fertig();
   }

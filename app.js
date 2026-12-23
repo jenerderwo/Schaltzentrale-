@@ -1,6 +1,7 @@
 // Darstellung und Bedienung. Logik liegt in logik/, Netz und Speicher in dienst.js.
 import { parse, dueString } from './logik/parse.js';
 import { gruppieren, kurzDatum, neueFaelligkeit, tagPlus, wann, wannText } from './logik/aufgaben.js';
+import { dauer, hm, tagesplan, zeitleiste } from './logik/tag.js';
 import { erstelleAbgleich } from './logik/abgleich.js';
 import * as dienst from './dienst.js';
 
@@ -16,11 +17,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 // ---------- Uhr ----------
 function uhr() {
-  const d = new Date();
-  $('clock').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  const d = new Date(), text = hm(d.getHours() * 60 + d.getMinutes());
+  if (text === $('clock').textContent) return;
+  $('clock').textContent = text;
   $('datum').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 }
-uhr(); setInterval(uhr, 10000);
+uhr();
 
 // ---------- Reiter ----------
 const ICON = {
@@ -94,8 +96,46 @@ function aendern(befehl, text) {
   setTimeout(holen, FRIST + 50);
 }
 
+// ---------- Der Tag ----------
+const offeneFahrten = new Set();
+function tagZeile(z, jetzt) {
+  const klasse = { frei: 'free', abfahrt: 'bus', weg: 'way' }[z.art] || '';
+  const zustand = { vorbei: 'past', jetzt: 'cur', kommt: 'fut' }[z.zustand];
+  const linie = z.linie === undefined ? '' : `<div class="nowline" data-top="${z.linie}"><span>${hm(jetzt)}</span></div>`;
+  const noch = z.zustand === 'jetzt' ? `<span class="left">noch ${dauer(z.bis - jetzt)}${z.art === 'frei' ? ' frei' : ''}</span>` : '';
+  const ende = z.bis > z.von && (z.art !== 'abfahrt' || z.zustand === 'vorbei') ? `<span class="end">– ${hm(z.bis)}</span>` : '';
+  const wecker = z.wecker !== undefined ? `<span class="alarm">⏰ ${hm(z.wecker)}</span>` : '';
+  const k = z.von + z.titel, details = z.details?.length ? `<div class="det"${offeneFahrten.has(k) ? '' : ' hidden'}>${z.details.map(d => `<div>${esc(d)}</div>`).join('')}</div>` : '';
+  return `<li class="row ${klasse} ${zustand}"${details ? ` data-det="${esc(k)}"` : ''}>${linie}<div class="t">${hm(z.von)}${ende}${wecker}</div><div><div class="what">${esc(z.titel)}</div>${z.sub ? `<div class="sub">${esc(z.sub)}</div>` : ''}${noch}${details}</div></li>`;
+}
+function zeichneTag() {
+  const { termine, termineFehler, zeit } = abgleich.stand;
+  const d = new Date(), jetzt = d.getHours() * 60 + d.getMinutes();
+  const hinweis = termineFehler ? '<li class="note">Der Kalender konnte nicht geladen werden.</li>' : '';
+  if (!termine) {
+    $('tl').innerHTML = hinweis || (zeit ? '<li class="note">Der Kalender erscheint, sobald das Google-Skript auf dem neuen Stand ist.</li>' : '');
+    return;
+  }
+  const heute = tagesplan(termine, tagPlus(0)), morgen = tagesplan(termine, tagPlus(1));
+  $('tl').innerHTML = hinweis + (zeitleiste(heute.zeilen, jetzt).map(z => tagZeile(z, jetzt)).join('') || '<li class="note">Heute stehen keine festen Termine an.</li>');
+  const linie = document.querySelector('.nowline');
+  if (linie) linie.style.top = linie.dataset.top + '%';
+  $('ganztags').hidden = !heute.ganztags.length;
+  $('ganztags').textContent = heute.ganztags.join(' · ');
+  $('flexibel').innerHTML = heute.flexibel.map(t => `<li><div class="task fest"><span class="box"></span><span class="what">${esc(t)}</span><span class="when">flexibel</span></div></li>`).join('');
+  $('morgenBlock').hidden = !(morgen.zeilen.length || morgen.ganztags.length);
+  $('morgen').innerHTML = morgen.ganztags.map(t => `<p>${esc(t)}</p>`).join('') + morgen.zeilen.map(z => `<p><b>${hm(z.von)}</b> ${esc(z.titel)}${z.wecker !== undefined ? ` (⏰ ${hm(z.wecker)})` : ''}</p>`).join('');
+}
+$('tl').addEventListener('click', e => {
+  const k = e.target.closest('[data-det]')?.dataset.det;
+  if (!k) return;
+  if (!offeneFahrten.delete(k)) offeneFahrten.add(k);
+  zeichneTag();
+});
+
 // ---------- Aufgaben ----------
 let offen = '';
+const LISTEN = [$('listen'), $('heuteListe')]; // gleiche Bedienung in „Aufgaben“ und „Heute“
 const notiz = t => [t.wartet ? 'wird gespeichert …' : '', t.serie ? '↻ wiederkehrend' : '', t.notiz].filter(Boolean).join(' · ');
 const spalten = t => `<span class="box"></span><span><span class="what">${esc(t.inhalt)}</span>${notiz(t) ? `<span class="sub">${esc(notiz(t))}</span>` : ''}</span><span class="when">${esc(wann(t))}</span>`;
 const spaet = t => t.faellig && t.faellig.slice(0, 10) < tagPlus(0) ? 'late' : '';
@@ -116,14 +156,17 @@ function zeichneAufgaben() {
   const block = (titel, l) => l.length ? `<h3>${titel}</h3>${liste(l)}` : '';
   const klappe = (id, titel, l) => l.length ? `<details id="${id}"${$(id)?.open || l.some(t => t.id === offen) ? ' open' : ''}><summary>${titel} (${l.length})</summary>${liste(l)}</details>` : '';
   // Ein gerade getipptes Datum übersteht das Neuzeichnen.
-  const alt = $('listen').querySelector('.act input');
-  const getippt = alt && { wert: alt.value, fokus: alt === document.activeElement, id: alt.closest('li').dataset.id };
+  const getippt = LISTEN.map(l => l.querySelector('.act input')).map(i => i && { wert: i.value, fokus: i === document.activeElement, id: i.closest('li').dataset.id });
   $('listen').innerHTML = (block('Überfällig', g.ueber) + block('Heute', g.heute) + block('Morgen', g.morgen) + block('Nächste Tage', g.naechste)
     || '<p class="note">Für die nächsten Tage ist nichts offen.</p>') + klappe('spaeter', 'Später', g.spaeter) + klappe('ohne', 'Ohne Datum', g.ohne);
-  const neu = $('listen').querySelector('.act input');
-  if (neu && getippt && getippt.id === offen) { neu.value = getippt.wert; hinweis(neu); if (getippt.fokus) neu.focus({ preventScroll: true }); }
   const faellig = [...g.ueber, ...g.heute];
-  $('heuteListe').innerHTML = faellig.length ? faellig.map(t => `<li class="${spaet(t)}"><div class="task fest">${spalten(t)}</div></li>`).join('') : '<li class="note">Heute ist nichts mehr offen.</li>';
+  $('heuteListe').innerHTML = faellig.length ? faellig.map(zeile).join('') : '<li class="note">Heute ist nichts mehr offen.</li>';
+  LISTEN.forEach((l, i) => {
+    const neu = l.querySelector('.act input'), alt = getippt[i];
+    if (!neu || !alt || alt.id !== offen) return;
+    neu.value = alt.wert; hinweis(neu);
+    if (alt.fokus) neu.focus({ preventScroll: true });
+  });
 }
 function hinweis(inp) {
   const r = parse(inp.value);
@@ -136,31 +179,33 @@ function verschieben(id, datum, zeit) {
   offen = '';
   aendern({ art: 'verschieben', id, faellig }, `„${t.inhalt}“ → ${wannText({ datum, zeit: faellig.slice(11) })}`);
 }
-$('listen').addEventListener('click', e => {
-  const id = e.target.closest('li')?.dataset.id;
-  if (!id) return;
-  if (e.target.closest('.task')) {
-    offen = offen === id ? '' : id;
-    zeichneAufgaben();
-    $('listen').querySelector(`li[data-id="${CSS.escape(id)}"] .task`)?.focus({ preventScroll: true });
-    return;
-  }
-  const a = e.target.closest('button')?.dataset.a;
-  if (a === 'morgen') verschieben(id, tagPlus(1));
-  if (a === 'woche') verschieben(id, tagPlus(7));
-  if (a === 'erledigt') {
-    const t = abgleich.aufgaben().find(x => x.id === id);
-    offen = '';
-    if (t) aendern({ art: 'erledigt', id }, `„${t.inhalt}“ erledigt`);
-  }
-});
-$('listen').addEventListener('input', e => hinweis(e.target));
-$('listen').addEventListener('keydown', e => {
-  if (e.key !== 'Enter' || !e.target.matches('input')) return;
-  e.preventDefault();
-  const r = parse(e.target.value);
-  if (r.datum) verschieben(e.target.closest('li').dataset.id, r.datum, r.zeit);
-});
+for (const l of LISTEN) {
+  l.addEventListener('click', e => {
+    const id = e.target.closest('li')?.dataset.id;
+    if (!id) return;
+    if (e.target.closest('.task')) {
+      offen = offen === id ? '' : id;
+      zeichneAufgaben();
+      l.querySelector(`li[data-id="${CSS.escape(id)}"] .task`)?.focus({ preventScroll: true });
+      return;
+    }
+    const a = e.target.closest('button')?.dataset.a;
+    if (a === 'morgen') verschieben(id, tagPlus(1));
+    if (a === 'woche') verschieben(id, tagPlus(7));
+    if (a === 'erledigt') {
+      const t = abgleich.aufgaben().find(x => x.id === id);
+      offen = '';
+      if (t) aendern({ art: 'erledigt', id }, `„${t.inhalt}“ erledigt`);
+    }
+  });
+  l.addEventListener('input', e => hinweis(e.target));
+  l.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    e.preventDefault();
+    const r = parse(e.target.value);
+    if (r.datum) verschieben(e.target.closest('li').dataset.id, r.datum, r.zeit);
+  });
+}
 
 // Neue Aufgabe
 const addIn = $('addIn');
@@ -192,9 +237,9 @@ function zeichneStatus() {
   $('gruppen').innerHTML = kacheln(s.kacheln?.uebersicht);
   $('werkGruppen').innerHTML = kacheln(s.kacheln?.werkstatt);
   $('heuteSeite').hidden = !s.heuteSeite?.startsWith('https://');
-  if (!$('heuteSeite').hidden) { $('heuteLink').href = s.heuteSeite; $('heuteLink').target = '_blank'; $('heuteLink').rel = 'noopener'; }
+  if (!$('heuteSeite').hidden) $('heuteLink').href = s.heuteSeite;
 }
-function zeichne() { zeichneAufgaben(); zeichneStatus(); }
+function zeichne() { zeichneTag(); zeichneAufgaben(); zeichneStatus(); }
 
 // ---------- Verbindung ----------
 function verbindenOeffnen(v = dienst.verbindung()) {
@@ -248,11 +293,17 @@ if ('serviceWorker' in navigator) {
 
 // ---------- Start ----------
 zeichne();
+setInterval(() => { const vorher = $('clock').textContent; uhr(); if ($('clock').textContent !== vorher) zeichne(); }, 10000);
+function zuJetzt() {
+  const linie = document.querySelector('.nowline'), h = $('heute');
+  if (linie && linie.getBoundingClientRect().top > h.clientHeight * .75) h.scrollTop += linie.getBoundingClientRect().top - h.clientHeight * .4;
+}
+zuJetzt();
 anhangPruefen();
 holen();
 setInterval(() => { if (!document.hidden) holen(); }, ABGLEICH_ALLE);
 addEventListener('online', holen);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (abgleich.stand.befehle.length) { abgleich.fristenBeenden(); $('toast').hidden = true; holen(); } }
-  else { uhr(); zeichne(); holen(); }
+  else { uhr(); zeichne(); zuJetzt(); holen(); }
 });
