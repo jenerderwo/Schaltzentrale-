@@ -53,3 +53,9 @@ test('Befehle wirken sofort auf den Stand', () => {
   assert.deepEqual(n.termine.map(t => t.titel + t.text), ['T[Weg] x', 'Fällt aus: T']);
   assert.deepEqual([n.standards.map(x => x.wegzeit), n.routinen, n.tage, n.hinweiseWeg], [[2], [], { d: { start: 'Q' } }, { k: 'z' }]);
 });
+test('Kurzer Termin mitten in einem langen am selben Ort: der Heimweg beginnt nach dem langen', () => {
+  const lang = T('Werkstatt', 'termin', '14:00', '18:00'), kurz = { ...T('Kunde', 'termin', '17:00', '17:15'), ort: '' }, regeln = [{ wenn: 'werkstatt', ort: 'W' }, { wenn: 'kunde', ort: 'W' }];
+  const heim = text => wegeDesTages([lang, { ...kurz, text }], {}, regeln).at(-1);
+  assert.equal(heim('').herkunft, lang);
+  assert.equal(heim('[Danach] 20 Min').herkunft.titel, 'Kunde');
+});

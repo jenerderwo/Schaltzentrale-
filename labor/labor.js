@@ -73,6 +73,7 @@ export function starteLabor(app) {
 
   // ---------- Vollbild: Liste oder ein Experiment ----------
   let offen = '';
+  const zurueckZu = []; // Experimente, die ein anderes geöffnet haben
   function zeigeVoll(was) {
     if (!offen) history.pushState({ labor: true }, ''); // Zurück-Taste des Handys schließt
     offen = was;
@@ -89,8 +90,21 @@ export function starteLabor(app) {
     auffrischen(); // auf der Seite Geändertes gleich auf der Karte zeigen
     app.beiWechsel?.();
   }
+  function zurueck() {
+    const id = zurueckZu.pop();
+    if (!id || !an.has(id)) return schliessen();
+    offen = ''; oeffne(id); // neuer Eintrag im Verlauf, der alte ist gerade verbraucht
+  }
+  /** Ein Experiment öffnet ein anderes. Schließt David es, kommt er zum ersten zurück. */
+  app.oeffnen = (von, id) => {
+    if (!an.has(id)) return false;
+    if (offen === von) zurueckZu.push(von);
+    oeffne(id);
+    return true;
+  };
+  app.istAn = id => an.has(id);
   app.schliessen = () => { if (offen) history.back(); };
-  addEventListener('popstate', schliessen);
+  addEventListener('popstate', zurueck);
   $('laborZurueck').onclick = () => app.schliessen();
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !document.querySelector('dialog[open]')) app.schliessen(); });
   function oeffne(id, start) {

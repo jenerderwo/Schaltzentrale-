@@ -39,6 +39,7 @@ Weitere eigene `.js`, `.svg`, `.png` sind erlaubt. Alles zusammen unter 400 kB. 
 | `w.skript(anfrage)` | eigener Teil im Google-Skript, siehe unten |
 | `w.esc(text)` | Pflicht für jeden Text, der in `innerHTML` landet |
 | `w.start` | Angaben beim direkten Öffnen über `?labor=<id>&name=wert` (Kurzbefehl, Teilen aus Android), sonst `{}`. Geteiltes kommt als `titel`, `text`, `link` bei `erfassen` an. Werte von außen nie ungeprüft als HTML oder Link verwenden |
+| `w.istAn(id)`, `w.oeffnen(id)` | Ist ein anderes Experiment eingeschaltet? Öffnen (`false`, wenn es aus ist). Schließt David es, öffnet sich das eigene neu, `seite()` läuft also noch einmal: Stand vorher speichern |
 | `w.schliessen()`, `w.ende` | Seite schließen; Signal, das beim Schließen auslöst |
 Vorhandene Bausteine aus `../../logik/` dürfen benutzt, aber nicht geändert werden (`tag.js` tagesplan und zeitleiste, `aufgaben.js` gruppieren und tagPlus, `parse.js`, `wege.js`, `gewichte.js`, `radio.js`).
 

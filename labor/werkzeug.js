@@ -51,6 +51,8 @@ export function werkzeugFuer(id, app, start = {}) {
     beiAenderung: tun => { zuhoerer.add(tun); },
     melde: (text, zurueck) => app.melde(String(text).slice(0, 200), zurueck),
     schliessen: () => app.schliessen(),
+    istAn: andere => app.istAn(andere),
+    oeffnen: andere => app.oeffnen(id, andere),
     aufgabe: {
       /** Eine Aufgabe oder eine Liste davon, gemeinsam zurückzunehmen */
       neu(angaben) {

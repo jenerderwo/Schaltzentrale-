@@ -53,7 +53,11 @@ export function wegeDesTages(termine, tag = {}, regeln = []) {
   }
   let von = start, vonT = null;
   for (const k of kette) {
-    if (k.ort === von) { if (k.t) vonT = k.t; continue; }
+    if (k.ort === von) {
+      // Ein kurzer Termin mitten in einem längeren am selben Ort beendet diesen nicht. Eine Zeile, die dort schon steht, bleibt gültig.
+      if (k.t && (!vonT || k.t.bis >= vonT.bis || eingetragen({ speicher: k.t, art: 'Danach' }))) vonT = k.t;
+      continue;
+    }
     if (k.t) { wege.push({ von, nach: k.ort, ziel: k.t, herkunft: vonT, speicher: k.t, art: 'Weg' }); vonT = k.t; }
     else if (vonT) { wege.push({ von, nach: k.ort, ziel: null, herkunft: vonT, speicher: vonT, art: 'Danach' }); vonT = null; }
     von = k.ort;

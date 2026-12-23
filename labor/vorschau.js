@@ -18,7 +18,7 @@ function melde(text, zurueck) {
   clearTimeout(melde.t); melde.t = setTimeout(() => { t.hidden = true; }, 4800);
 }
 const app = {
-  daten: () => stand, melde, schliessen: () => melde('Hier würde sich das Experiment schließen.'),
+  daten: () => stand, melde, istAn: () => true, oeffnen: (_, id) => { melde(`Hier würde sich „${id}“ öffnen.`); return true; }, schliessen: () => melde('Hier würde sich das Experiment schließen.'),
   aendern(befehle, text) {
     const vorher = stand;
     const liste = [befehle].flat().map(b => ({ uuid: crypto.randomUUID(), ...b }));
