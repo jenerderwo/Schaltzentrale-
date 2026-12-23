@@ -29,6 +29,17 @@
  <p class="note abstand" id="heuteSeite" hidden><a id="heuteLink" target="_blank" rel="noopener">Bisherige Heute-Seite öffnen</a> (Wege klären, Playlist, Hinweise)</p>
 </div></section>
 
+<section class="pane" id="aufgaben" data-name="Aufgaben"><div class="in">
+ <p class="kicker">Gespeichert in Todoist</p>
+ <h1>Aufgaben</h1>
+ <form class="add" id="addForm" autocomplete="off">
+  <div class="addrow"><input id="addIn" enterkeyhint="done" placeholder="z. B. Montag Abend essen mit Sonja" aria-label="Neue Aufgabe"><button class="btn" id="addBtn" disabled>Anlegen</button></div>
+  <div class="prev" id="prev" aria-live="polite"></div>
+ </form>
+ <div data-status></div>
+ <div id="listen"></div>
+</div></section>
+
 <section class="pane" id="uebersicht" data-name="Übersicht"><div class="in">
  <p class="kicker">Alles, was ich im Alltag benutze</p>
  <h1>Übersicht</h1>
@@ -40,17 +51,6 @@
   <button class="btn leise" id="handy" type="button" hidden>Weiteres Gerät verbinden</button>
   <button class="btn leise" id="neuVerbinden" type="button">Verbindung ändern</button>
  </div>
-</div></section>
-
-<section class="pane" id="aufgaben" data-name="Aufgaben"><div class="in">
- <p class="kicker">Gespeichert in Todoist</p>
- <h1>Aufgaben</h1>
- <form class="add" id="addForm" autocomplete="off">
-  <div class="addrow"><input id="addIn" enterkeyhint="done" placeholder="z. B. Montag Abend essen mit Sonja" aria-label="Neue Aufgabe"><button class="btn" id="addBtn" disabled>Anlegen</button></div>
-  <div class="prev" id="prev" aria-live="polite"></div>
- </form>
- <div data-status></div>
- <div id="listen"></div>
 </div></section>
 
 <section class="pane" id="werkstatt" data-name="Werkstatt"><div class="in">

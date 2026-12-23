@@ -5,10 +5,6 @@ import { dauer, hm, tagesplan, zeitleiste } from './logik/tag.js';
 import { erstelleAbgleich } from './logik/abgleich.js';
 import * as dienst from './dienst.js';
 
-// STARTVERHALTEN (Spezifikation E10): Reiter beim Öffnen und Reiter rechts neben „Heute“.
-// Möglich sind 'zuletzt' oder ein Reiter wie 'uebersicht'.
-const START = 'heute';
-const NACH_HEUTE = 'zuletzt';
 const FRIST = 5000;          // so lange geht „Rückgängig“ (ms)
 const ABGLEICH_ALLE = 120000;
 
@@ -32,21 +28,15 @@ const ICON = {
   werkstatt: '<path d="M14 4l6 6-3 3-6-6zM11 7l-7 7 6 6 7-7"/>',
   urlaub: '<path d="M3 20h18M12 20V9M12 9c-3-3-7-2-8 0 3-1 5 0 8 0zm0 0c3-3 7-2 8 0-3-1-5 0-8 0z"/>'
 };
-const REITER = Object.keys(ICON);
 const track = $('track');
-const gemerkt = localStorage.getItem('zentrale-reiter');
-const zuletzt = REITER.includes(gemerkt) ? gemerkt : '';
-const nachHeute = NACH_HEUTE === 'zuletzt' ? zuletzt : NACH_HEUTE;
-if (nachHeute && nachHeute !== 'heute') $('heute').after($(nachHeute));
+// Reihenfolge der Reiter = Reihenfolge in index.html, in der Leiste und beim Wischen gleich.
 const panes = [...document.querySelectorAll('.pane')];
-$('tabs').innerHTML = REITER.map(id => `<button type="button" data-id="${id}" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>${esc($(id).dataset.name)}</button>`).join('');
+$('tabs').innerHTML = panes.map(p => `<button type="button" data-id="${p.id}" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[p.id]}</svg>${esc(p.dataset.name)}</button>`).join('');
 let aktiv = -1;
 function markiere(i) {
   if (i === aktiv) return;
   aktiv = i;
-  const id = panes[i].id;
-  for (const b of $('tabs').children) b.setAttribute('aria-current', b.dataset.id === id);
-  if (id !== 'heute') localStorage.setItem('zentrale-reiter', id);
+  for (const b of $('tabs').children) b.setAttribute('aria-current', b.dataset.id === panes[i].id);
 }
 function zeige(id, sanft) {
   const i = panes.findIndex(p => p.id === id);
@@ -63,7 +53,7 @@ document.addEventListener('keydown', e => {
   const n = aktiv + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
   if (n !== aktiv && panes[n]) zeige(panes[n].id, true);
 });
-zeige(START === 'zuletzt' ? zuletzt || 'heute' : START, false);
+zeige('heute', false);
 
 // ---------- Meldungen ----------
 let toastT;
