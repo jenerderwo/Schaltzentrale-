@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Die App darf nur mit sich selbst und mit dem eigenen Google-Skript sprechen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FCFCFB">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1B1A17">
+<title>Schaltzentrale</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="bilder/icon-192.png">
+<link rel="stylesheet" href="stil.css">
+</head><body>
+
+<div class="clock" id="clock" aria-hidden="true"></div>
+<nav class="tabs" id="tabs" aria-label="Reiter"></nav>
+
+<main class="track" id="track">
+
+<section class="pane" id="heute" data-name="Heute"><div class="in">
+ <p class="kicker" id="datum"></p>
+ <h1>Heute</h1>
+ <div data-status></div>
+ <div id="heuteSeite" hidden>
+  <h2>Tagesübersicht</h2>
+  <div class="tiles"><a class="tile main" id="heuteLink"><b>Heute-Seite öffnen</b><span>Zeitleiste, Busse, Hinweise</span></a></div>
+ </div>
+ <h2>Heute fällig</h2>
+ <ul class="list" id="heuteListe"></ul>
+</div></section>
+
+<section class="pane" id="uebersicht" data-name="Übersicht"><div class="in">
+ <p class="kicker">Alles, was ich im Alltag benutze</p>
+ <h1>Übersicht</h1>
+ <div id="gruppen"></div>
+ <h2 class="abstand">Diese App</h2>
+ <p class="note" id="abgleichInfo"></p>
+ <div class="knoepfe">
+  <button class="btn leise" id="installieren" type="button" hidden>Installieren</button>
+  <button class="btn leise" id="handy" type="button" hidden>Weiteres Gerät verbinden</button>
+  <button class="btn leise" id="neuVerbinden" type="button">Verbindung ändern</button>
+ </div>
+</div></section>
+
+<section class="pane" id="aufgaben" data-name="Aufgaben"><div class="in">
+ <p class="kicker">Gespeichert in Todoist</p>
+ <h1>Aufgaben</h1>
+ <form class="add" id="addForm" autocomplete="off">
+  <div class="addrow"><input id="addIn" enterkeyhint="done" placeholder="z. B. Montag Abend essen mit Sonja" aria-label="Neue Aufgabe"><button class="btn" id="addBtn" disabled>Anlegen</button></div>
+  <div class="prev" id="prev" aria-live="polite"></div>
+ </form>
+ <div data-status></div>
+ <div id="listen"></div>
+</div></section>
+
+<section class="pane" id="werkstatt" data-name="Werkstatt"><div class="in">
+ <p class="kicker">Gitarrenbau</p>
+ <h1>Werkstatt</h1>
+ <div id="werkGruppen"></div>
+ <h2>Was hier noch hineinkommt</h2>
+ <p class="empty">Kundenaufträge, Material, Rechner und Notizen für die Werkstatt.</p>
+</div></section>
+
+<section class="pane" id="urlaub" data-name="Urlaub"><div class="in">
+ <p class="kicker">Reisen</p>
+ <h1>Urlaub</h1>
+ <p class="empty">Noch leer. Kommt später.</p>
+</div></section>
+
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog id="verbinden">
+ <form id="verbindenForm" autocomplete="off">
+  <h2>Mit deinem Google-Skript verbinden</h2>
+  <p class="note">Beides bleibt nur auf diesem Gerät gespeichert.</p>
+  <label for="adresse">Adresse der Web-App</label>
+  <input id="adresse" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec">
+  <label for="schluessel">App-Schlüssel</label>
+  <input id="schluessel" type="password">
+  <p class="meldung" id="verbindenMeldung" role="alert"></p>
+  <div class="knoepfe"><button class="btn" id="verbindenOk">Verbinden</button><button class="btn leise" type="button" data-zu>Abbrechen</button></div>
+ </form>
+</dialog>
+
+<dialog id="geraet">
+ <h2>Weiteres Gerät verbinden</h2>
+ <p class="note">Mit der Handy-Kamera scannen, öffnen und auf „Verbinden“ tippen. Der Code enthält deinen Schlüssel, also nicht teilen oder abfotografieren lassen.</p>
+ <div class="qr" id="qr"></div>
+ <div class="knoepfe"><button class="btn leise" type="button" data-zu>Schließen</button></div>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body></html>

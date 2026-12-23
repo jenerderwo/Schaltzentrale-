@@ -1,0 +1,14 @@
+// Hält die App-Dateien auf dem Gerät, damit sie sofort und ohne Netz startet.
+// Bei jeder Änderung an der App FASSUNG hochzählen. Daten laufen nicht hierüber.
+const FASSUNG = 'zentrale-1';
+const DATEIEN = ['./', 'stil.css', 'app.js', 'dienst.js', 'logik/parse.js', 'logik/aufgaben.js', 'logik/abgleich.js', 'logik/qrcode.fremd.mjs', 'manifest.webmanifest', 'bilder/fraunces-600.woff2', 'bilder/icon-192.png'];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(FASSUNG).then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== FASSUNG).map(n => caches.delete(n)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request)));
+});
