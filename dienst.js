@@ -1,22 +1,29 @@
 // Einzige Stelle, an der die App mit dem Google-Skript spricht und auf dem Gerät speichert.
-const VERBINDUNG = 'zentrale-verbindung', STAND = 'zentrale-stand';
-const lies = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const schreib = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const VERBINDUNG = 'zentrale-verbindung', STAND = 'zentrale-stand', RADIO = 'zentrale-radio', RADIO_LAUF = 'zentrale-radio-lauf', RADIO_AN = 'zentrale-radio-an';
+export const lies = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+export const schreib = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 export const gueltigeAdresse = a => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(a);
 export const verbindung = () => lies(VERBINDUNG);
 export const verbindungSpeichern = v => schreib(VERBINDUNG, v);
 export const standLesen = () => lies(STAND) || {};
 export const standSpeichern = s => { try { schreib(STAND, s); } catch (e) { console.error(e); } };
+// Radio: Hörkatalog-Stand, was gerade läuft, und Davids Schalter. Alles nur auf diesem Gerät.
+export const radioStand = () => lies(RADIO) || {};
+export const radioSpeichern = s => { try { schreib(RADIO, s); } catch (e) { console.error(e); } };
+export const radioLauf = () => lies(RADIO_LAUF);
+export const radioLaufSpeichern = l => schreib(RADIO_LAUF, l);
+export const radioAn = () => lies(RADIO_AN) === true;
+export const radioSchalten = an => schreib(RADIO_AN, an);
 
-/** Schickt Befehle und holt den frischen Stand. Fehler tragen .art: 'unverbunden' | 'netz' | 'skript'. */
-export async function sende(befehle, v = verbindung()) {
+/** Schickt Befehle und holt den frischen Stand. Fehler tragen .art: 'unverbunden' | 'netz' | 'skript'. radio: 'lesen' | 'schreiben' spricht nur den Hörkatalog an. */
+export async function sende(befehle, v = verbindung(), radio) {
   const fehler = art => Object.assign(new Error(art), { art });
   if (!v) throw fehler('unverbunden');
   let r;
   try {
     // Text statt JSON-Typ: so fragt der Browser nicht vorab nach Erlaubnis, was Google-Skripte nicht beantworten.
-    r = await fetch(v.adresse, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ schluessel: v.schluessel, befehle }), credentials: 'omit', signal: AbortSignal.timeout(40000) });
+    r = await fetch(v.adresse, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ schluessel: v.schluessel, befehle, radio }), credentials: 'omit', signal: AbortSignal.timeout(40000) });
   } catch { throw fehler(navigator.onLine ? 'skript' : 'netz'); }
   try { return await r.json(); } catch { throw fehler('skript'); }
 }

@@ -1,1 +1,1 @@
-{ "type": "module", "private": true, "scripts": { "test": "node tests/parse.test.js && node --test tests/aufgaben.test.js tests/skript.test.js tests/abgleich.test.js tests/tag.test.js tests/wege.test.js" } }
+{ "type": "module", "private": true, "scripts": { "test": "node tests/parse.test.js && node --test tests/aufgaben.test.js tests/skript.test.js tests/abgleich.test.js tests/tag.test.js tests/wege.test.js tests/radio.test.js" } }

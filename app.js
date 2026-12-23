@@ -25,6 +25,7 @@ uhr();
 
 // ---------- Reiter ----------
 const ICON = {
+  radio: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
   heute: '<path d="M4 6h16v14H4z"/><path d="M4 10h16M8 3v4M16 3v4"/>',
   uebersicht: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   aufgaben: '<path d="M5 6l2 2 3-3M5 13l2 2 3-3M13 7h6M13 14h6M5 20h14"/>',
@@ -33,7 +34,8 @@ const ICON = {
 };
 const track = $('track');
 // Reihenfolge der Reiter = Reihenfolge in index.html, in der Leiste und beim Wischen gleich.
-const panes = [...document.querySelectorAll('.pane')];
+$('radio').hidden = !dienst.radioAn();
+const panes = [...document.querySelectorAll('.pane:not([hidden])')];
 $('tabs').innerHTML = panes.map(p => `<button type="button" data-id="${p.id}" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[p.id]}</svg>${esc(p.dataset.name)}</button>`).join('');
 let aktiv = -1;
 function markiere(i) {
@@ -393,6 +395,15 @@ function anhangPruefen() {
 }
 addEventListener('hashchange', anhangPruefen);
 
+// ---------- Radio (nur, wenn David es eingeschaltet hat) ----------
+$('radioSchalter').checked = dienst.radioAn();
+$('radioSchalter').onchange = e => { dienst.radioSchalten(e.target.checked); location.reload(); };
+if (dienst.radioAn()) {
+  // Zurück von der Spotify-Anmeldung: gleich das Radio zeigen.
+  if (new URLSearchParams(location.search).has('state')) zeige('radio', false);
+  import('./radio.js').then(r => r.starteRadio({ toast, imBlick: () => panes[aktiv]?.id === 'radio' })).catch(e => { console.error(e); $('radioMeldung').textContent = 'Das Radio konnte nicht geladen werden.'; });
+}
+
 // ---------- Installieren, Aktualisieren ----------
 let installFrage;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installFrage = e; $('installieren').hidden = false; });
@@ -401,7 +412,7 @@ if ('serviceWorker' in navigator) {
   const schonDa = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js');
   // Neue Fassung ist geladen: neu starten, außer David tippt gerade.
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (schonDa && !addIn.value && !offen && !document.querySelector('dialog[open]')) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (schonDa && !addIn.value && !$('gedankeIn').value && !offen && !document.querySelector('dialog[open]')) location.reload(); });
 }
 
 // ---------- Start ----------

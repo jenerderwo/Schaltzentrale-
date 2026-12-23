@@ -3,6 +3,8 @@
  * Persönliches steht in Einstellungen.gs, Geheimes in den Skripteigenschaften:
  *   TODOIST_TOKEN  Zugang zu Todoist
  *   APP_SCHLUESSEL Schlüssel, mit dem sich die App ausweist (Funktion schluesselErzeugen)
+ *   RADIO_ADRESSE  Startadresse der Claude-Aufgabe „Vorrat auffüllen“ (nur für das Radio)
+ *   RADIO_TOKEN    Startschlüssel genau dieser Aufgabe
  */
 const TODOIST = 'https://api.todoist.com/api/v1';
 const ZEITZONE = 'Europe/Berlin';
@@ -13,7 +15,7 @@ function doPost(e) {
     const anfrage = JSON.parse(e.postData.contents);
     const soll = eigenschaft('APP_SCHLUESSEL');
     if (!soll || anfrage.schluessel !== soll) return alsJson({ fehler: 'schluessel' });
-    return alsJson(abgleich(anfrage.befehle || []));
+    return alsJson(anfrage.radio ? radioAbgleich(anfrage.befehle || [], anfrage.radio) : abgleich(anfrage.befehle || []));
   } catch (err) {
     console.error(err);
     return alsJson({ fehler: err.art || 'intern' });
@@ -275,6 +277,121 @@ function speicherLesen() {
   return s;
 }
 
+// ---------- Radio (Hörkatalog) ----------
+/**
+ * art 'lesen': Befehle ausführen und den Hörkatalog mitliefern; 'schreiben': nur Befehle (schneller).
+ * Gerechnet und ausgewählt wird in der App (logik/radio.js).
+ */
+function radioAbgleich(befehle, art) {
+  const antwort = { ergebnisse: {} };
+  const buch = SpreadsheetApp.openById(EINSTELLUNGEN.hoerkatalog);
+  if (befehle.length) {
+    // Zwei Geräte dürfen nicht gleichzeitig dieselbe Zeile anlegen.
+    const sperre = LockService.getScriptLock();
+    sperre.waitLock(20000);
+    try {
+      befehle.forEach(function (b) {
+        try {
+          if (!RADIO_BEFEHLE[b.art]) throw abgelehnt('Unbekannter Befehl: ' + b.art);
+          RADIO_BEFEHLE[b.art](buch, b);
+          antwort.ergebnisse[b.uuid] = 'ok';
+        } catch (err) {
+          console.error(err);
+          antwort.ergebnisse[b.uuid] = err.abgelehnt ? 'abgelehnt' : 'spaeter';
+        }
+      });
+      SpreadsheetApp.flush();
+    } finally {
+      sperre.releaseLock();
+    }
+  }
+  if (art !== 'lesen') return antwort;
+  antwort.songs = tabelleLesen(buch, 'Songs');
+  // Die Texte der Gedanken braucht die App nicht.
+  antwort.notizen = tabelleLesen(buch, 'Notizen', /^Notiz/);
+  antwort.gewichte = tabelleLesen(buch, 'Gewichte');
+  antwort.vorrat = tabelleLesen(buch, 'Vorrat');
+  antwort.vorratLauf = tabelleLesen(buch, 'Vorrat-Lauf');
+  antwort.auffuellen = { geht: !!(eigenschaft('RADIO_ADRESSE') && eigenschaft('RADIO_TOKEN')) };
+  return antwort;
+}
+
+/** Alle Zeilen als Text oder Zahl, Datum als JJJJ-MM-TT (mit Uhrzeit, wenn eine dabeisteht). Fehlt der Reiter: leere Liste. */
+function tabelleLesen(buch, name, ohneSpalte) {
+  const blatt = buch.getSheetByName(name);
+  if (!blatt) return [];
+  const zone = buch.getSpreadsheetTimeZone(), werte = blatt.getDataRange().getValues();
+  const spalten = werte[0].map(function (k, i) { return i; }).filter(function (i) { return werte[0][i] !== '' && !(ohneSpalte && ohneSpalte.test(werte[0][i])); });
+  return werte.filter(function (z, i) { return i === 0 || z.some(function (w) { return w !== ''; }); }).map(function (z) {
+    return spalten.map(function (i) {
+      if (!(z[i] instanceof Date)) return z[i];
+      return Utilities.formatDate(z[i], zone, 'yyyy-MM-dd HH:mm').replace(' 00:00', '');
+    });
+  });
+}
+
+const RADIO_BEFEHLE = {
+  /** Genau eine Zeile je Radio-Song. Kommt er noch einmal, ändert sich nur die Reaktion. */
+  gespielt: function (buch, b) {
+    const blatt = buch.getSheetByName('Songs'), kopf = kopfzeile(blatt), uri = b.zeile['Spotify-Kennung'];
+    if (!/^spotify:track:\w+$/.test(uri || '')) throw abgelehnt('Keine Spotify-Kennung');
+    const nr = zeileFinden(blatt, kopf.indexOf('Spotify-Kennung'), uri, function (z) { return z[kopf.indexOf('Playlist')] === 'Radio'; });
+    if (!nr) {
+      zeileAnhaengen(blatt, kopf, b.zeile);
+    } else {
+      const feld = blatt.getRange(nr, kopf.indexOf('Reaktion') + 1);
+      // „gehört“ und „übersprungen“ überschreiben ein Like oder Dislike nur, wenn David es zurücknimmt.
+      if (b.zurueck || !['gehört', 'übersprungen'].includes(b.zeile.Reaktion)) feld.setValue(b.zeile.Reaktion);
+    }
+    const vorrat = buch.getSheetByName('Vorrat');
+    if (!vorrat) return;
+    const vk = kopfzeile(vorrat), vnr = zeileFinden(vorrat, vk.findIndex(function (k) { return /^Spotify/.test(k); }), uri);
+    if (vnr) vorrat.getRange(vnr, vk.indexOf('Status') + 1).setValue(b.zeile.Reaktion === 'übersprungen' ? 'übersprungen' : 'gespielt');
+  },
+  /** Gedanken wörtlich, dazu Like und Dislike zu Songs von außerhalb des Radios. Dieselbe Zeile nur einmal. */
+  gedanke: function (buch, b) {
+    const blatt = buch.getSheetByName('Notizen'), kopf = kopfzeile(blatt), spalte = function (muster) { return kopf.findIndex(function (k) { return muster.test(k); }); };
+    const text = spalte(/^Notiz/), kennung = spalte(/^Spotify/);
+    const zeile = Object.assign({}, b.zeile);
+    zeile[kopf[text]] = b.text;
+    if (!zeileFinden(blatt, text, b.text, function (z) { return z[kennung] === zeile[kopf[kennung]]; })) zeileAnhaengen(blatt, kopf, zeile);
+  },
+  /** Startet die Claude-Aufgabe, die neue Songs sucht. Höchstens ein Start in 25 Minuten. */
+  auffuellen: function () {
+    const letzter = Number(eigenschaft('RADIO_START') || 0);
+    if (Date.now() - letzter < 25 * 60000) throw abgelehnt('Läuft schon');
+    const adresse = String(eigenschaft('RADIO_ADRESSE') || '').trim();
+    if (!/^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/\w+\/fire$/.test(adresse)) throw abgelehnt('Startadresse fehlt oder ist falsch');
+    const r = UrlFetchApp.fetch(adresse, {
+      method: 'post', contentType: 'application/json', payload: '{}', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + String(eigenschaft('RADIO_TOKEN') || '').trim(), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'experimental-cc-routine-2026-04-01' }
+    });
+    if (r.getResponseCode() !== 200) throw abgelehnt('Start der Aufgabe: ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
+    PropertiesService.getScriptProperties().setProperty('RADIO_START', String(Date.now()));
+  }
+};
+
+function kopfzeile(blatt) {
+  return blatt.getRange(1, 1, 1, blatt.getLastColumn()).getValues()[0].map(function (k) { return String(k).trim(); });
+}
+
+/** Zeilennummer der letzten passenden Zeile, sonst 0 */
+function zeileFinden(blatt, spalte, wert, passt) {
+  const alle = blatt.getDataRange().getValues();
+  for (let i = alle.length - 1; i > 0; i--) if (alle[i][spalte] === wert && (!passt || passt(alle[i]))) return i + 1;
+  return 0;
+}
+
+/** Texte bleiben Text: „1979“ wird keine Zahl, „7/4“ kein Datum, „=…“ keine Formel. */
+function zeileAnhaengen(blatt, kopf, zeile) {
+  const nr = blatt.getLastRow() + 1;
+  if (nr > blatt.getMaxRows()) blatt.insertRowsAfter(blatt.getMaxRows(), 50);
+  const ziel = blatt.getRange(nr, 1, 1, kopf.length);
+  const datum = function (k) { return k === 'Datum' || k === 'Reaktion geprüft am'; }, zahl = function (k) { return k === 'Nr.' || k === 'Score'; };
+  ziel.setNumberFormats([kopf.map(function (k) { return datum(k) ? 'yyyy-mm-dd' : zahl(k) ? 'General' : '@'; })]);
+  ziel.setValues([kopf.map(function (k) { return zeile[k] === undefined || zeile[k] === null ? '' : zeile[k]; })]);
+}
+
 // ---------- Hilfen ----------
 function abgelehnt(text) {
   return Object.assign(new Error(text), { abgelehnt: true });
@@ -301,4 +418,7 @@ function pruefen() {
   console.log('Kalender: OK (' + termineLesen().length + ' Termine heute und morgen)');
   console.log('Todoist: OK (' + aufgabenLesen().aufgaben.length + ' Aufgaben sichtbar)');
   console.log('Hinweise: OK (' + hinweiseLesen().length + ' für heute)');
+  if (!EINSTELLUNGEN.hoerkatalog) return;
+  const r = radioAbgleich([], 'lesen');
+  console.log('Radio: OK (' + (r.songs.length - 1) + ' Songs im Hörkatalog, Reiter „Vorrat“ ' + (r.vorrat.length ? 'mit ' + (r.vorrat.length - 1) + ' Songs' : 'fehlt noch') + ', Vorrat auffüllen ' + (r.auffuellen.geht ? 'eingerichtet' : 'noch nicht eingerichtet') + ')');
 }

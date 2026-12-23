@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Die App darf nur mit sich selbst und mit dem eigenen Google-Skript sprechen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Die App darf nur mit sich selbst, dem eigenen Google-Skript und (für das Radio) mit Spotify sprechen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.spotify.com https://accounts.spotify.com; img-src 'self' data: https://i.scdn.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FCFCFB">
@@ -17,6 +17,43 @@
 <nav class="tabs" id="tabs" aria-label="Reiter"></nav>
 
 <main class="track" id="track">
+
+<section class="pane" id="radio" data-name="Radio" hidden><div class="in">
+ <p class="kicker">Sucht aus, was zu dir passt</p>
+ <h1>Radio</h1>
+ <p class="note" id="radioKatalog" role="status"></p>
+ <div class="spieler" id="radioSpieler" hidden>
+  <div class="bild" id="radioBild"></div>
+  <div class="angaben">
+   <div class="herkunft" id="radioHerkunft"></div>
+   <div class="titel" id="radioTitel"></div>
+   <div class="kuenstler" id="radioKuenstler"></div>
+   <div class="sub" id="radioAlbum"></div>
+  </div>
+  <div class="fortschritt"><div class="schiene"><div id="radioBalken"></div></div><span id="radioZeit"></span></div>
+  <div class="tasten" id="radioKnoepfe"></div>
+  <form class="gedanke" id="gedankeForm" autocomplete="off">
+   <div class="addrow"><input id="gedankeIn" enterkeyhint="done" aria-label="Gedanke zum Song"><button class="btn leise">Merken</button></div>
+   <div class="prev" id="gedankeSong"></div>
+  </form>
+ </div>
+ <p class="meldung" id="radioMeldung" role="status"></p>
+ <a class="btn leise breit" id="radioSpotify" href="https://open.spotify.com/" target="_blank" rel="noopener" hidden>Spotify öffnen</a>
+ <button class="btn breit" id="radioStart" type="button" hidden>Radio starten</button>
+ <form id="radioAnmelden" autocomplete="off" hidden>
+  <label for="radioClientId">Client-ID deiner Spotify-App</label>
+  <input id="radioClientId" autocapitalize="off" spellcheck="false">
+  <p class="note">Bei Spotify muss diese Adresse als Redirect URI eingetragen sein: <span class="adresse" id="radioRueck"></span></p>
+  <button class="btn">Bei Spotify anmelden</button>
+ </form>
+ <h2>Vorrat</h2>
+ <p class="note" id="radioVorrat"></p>
+ <button class="btn leise" id="radioFuellen" type="button" hidden>Vorrat auffüllen</button>
+ <h2>Verlauf</h2>
+ <input class="suche" id="radioSuche" type="search" placeholder="Künstler, Titel oder Album" aria-label="Verlauf durchsuchen">
+ <ul class="list" id="radioVerlauf"></ul>
+ <button class="btn leise" id="radioMehr" type="button" hidden>Mehr anzeigen</button>
+</div></section>
 
 <section class="pane" id="heute" data-name="Heute"><div class="in">
  <p class="kicker" id="datum"></p>
@@ -53,6 +90,7 @@
   <button class="btn leise" id="handy" type="button" hidden>Weiteres Gerät verbinden</button>
   <button class="btn leise" id="neuVerbinden" type="button">Verbindung ändern</button>
  </div>
+ <label class="haken"><input type="checkbox" id="radioSchalter"> Radio anzeigen (links neben „Heute“)</label>
 </div></section>
 
 <section class="pane" id="werkstatt" data-name="Werkstatt"><div class="in">

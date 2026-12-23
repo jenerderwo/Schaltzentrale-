@@ -4,19 +4,39 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-function lade(antworten = {}, kalender = () => ({ getEvents: () => [] })) {
+/** Nachgebautes Google-Tabellenblatt: rechnet wie das echte Datumstexte in Datumswerte um, außer bei Textformat. */
+function blatt(werte, max = 100) {
+  const formate = {};
+  const wert = (w, f) => f !== '@' && /^\d{4}-\d\d-\d\d$/.test(w) ? new Date(w + 'T00:00:00+01:00') : f !== '@' && /^\d+$/.test(w) ? +w : w;
+  return {
+    werte, getLastRow: () => werte.length, getLastColumn: () => werte[0].length, getMaxRows: () => max, insertRowsAfter: (n, m) => { max += m; },
+    getDataRange: () => ({ getValues: () => werte.map(z => [...z]) }),
+    getRange(z, s, hoch = 1) {
+      if (z + hoch - 1 > max) throw new Error('außerhalb');
+      return {
+        getValues: () => [[...werte[z - 1]]],
+        setValue: w => { werte[z - 1][s - 1] = w; },
+        setNumberFormats: f => { formate[z] = f[0]; },
+        setValues: ([neu]) => { werte[z - 1] = neu.map((w, i) => wert(w, formate[z]?.[i])); }
+      };
+    }
+  };
+}
+function lade(antworten = {}, kalender = () => ({ getEvents: () => [] }), blaetter = {}) {
   const anfragen = [], speicher = { APP_SCHLUESSEL: 'geheim', TODOIST_TOKEN: ' t ' };
   const c = vm.createContext({
-    console: { log() {}, error() {} },
-    EINSTELLUNGEN: { heuteSeite: 'https://example.com', ausgeblendeteProjekte: ['LISTEN'], kalender: ['K'], hinweisOrdner: 'H', standardwege: [{ von: 'A', nach: 'B', beginn: '', nachEnde: '', wegzeit: 10 }, { von: 'A', nach: 'C', beginn: '', nachEnde: '', wegzeit: 5 }], kacheln: { uebersicht: [], werkstatt: [] } },
+    console: { log() {}, error() {} }, Date,
+    SpreadsheetApp: { flush() {}, openById: () => ({ getSpreadsheetTimeZone: () => 'x', getSheetByName: n => blaetter[n] || null }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    EINSTELLUNGEN: { hoerkatalog: 'H', heuteSeite: 'https://example.com', ausgeblendeteProjekte: ['LISTEN'], kalender: ['K'], hinweisOrdner: 'H', standardwege: [{ von: 'A', nach: 'B', beginn: '', nachEnde: '', wegzeit: 10 }, { von: 'A', nach: 'C', beginn: '', nachEnde: '', wegzeit: 5 }], kacheln: { uebersicht: [], werkstatt: [] } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: n => speicher[n], getProperties: () => ({ ...speicher }), setProperty(n, w) { speicher[n] = w; }, deleteProperty(n) { delete speicher[n]; } }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
     CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) },
     DriveApp: { getFolderById: () => ({ getFilesByName: () => { const d = [{ getLastUpdated: () => 1, getBlob: () => ({ getDataAsString: () => JSON.stringify({ hinweise: ['Nur Text', { text: 'Mail', mailId: 'm1' }] }) }) }]; return { hasNext: () => d.length > 0, next: () => d.pop() }; } }) },
     CalendarApp: { getCalendarById: kalender },
-    Utilities: { parseDate: d => new Date(d + ':00+01:00'), formatDate: (d, z, f) => new Date(d.getTime() + 3600e3).toISOString().slice(0, f.includes('HH') ? 16 : 10) },
+    Utilities: { parseDate: d => new Date(d + ':00+01:00'), formatDate: (d, z, f) => new Date(d.getTime() + 3600e3).toISOString().slice(0, f.includes('HH') ? 16 : 10).replace('T', f.includes("'T'") ? 'T' : ' ') },
     UrlFetchApp: { fetch(url, o) {
-      const pfad = url.replace('https://api.todoist.com/api/v1', '');
+      const pfad = url.replace(/^https:\/\/api\.(todoist\.com\/api\/v1|anthropic\.com)/, '');
       anfragen.push({ pfad, ...o });
       const [code, body] = antworten[pfad]?.(o) ?? [404, {}];
       return { getResponseCode: () => code, getContentText: () => JSON.stringify(body) };
@@ -104,4 +124,45 @@ test('Ausfall und Weg ändern nur den gemeinten Termin und wirken nur einmal', (
   s.post({ schluessel: 'geheim', befehle });
   assert.deepEqual(s.post({ schluessel: 'geheim', befehle: [...befehle, { uuid: 'c', art: 'faelltaus', termin: { ...t, id: 'weg' } }] }).ergebnisse, { a: 'ok', b: 'ok', c: 'abgelehnt' });
   assert.deepEqual([richtig.titel, richtig.text, falsch.titel], ['Fällt aus: Sport', 'Notiz<br>[Weg] ab 8:15 · 40 Min', 'Sport']);
+});
+
+// ---------- Radio ----------
+const katalog = () => ({
+  Songs: blatt([['Datum', 'Playlist', 'Nr.', 'Künstler', 'Titel', 'Reaktion', 'Score', 'Spotify-Kennung'], [new Date('2026-12-13T00:00:00+01:00'), 'Bus', 1, 'A', 'T', 'keine', 1.5, 'spotify:track:r1']], 2),
+  Notizen: blatt([['Datum', 'Künstler', 'Song', 'Notiz wörtlich', 'Quelle', 'Spotify-Kennung'], [46368, 'B', '', 'privat', 'q', '']]),
+  Gewichte: blatt([['Eigenschaft', 'Startwert'], ['x', 0.4]]),
+  Vorrat: blatt([['Titel', 'Spotify-URI', 'Status'], ['1979', 'spotify:track:r1', 'offen'], ['Y', 'spotify:track:r2', 'offen']])
+});
+const radio = (s, art, ...befehle) => s.post({ schluessel: 'geheim', radio: art, befehle: befehle.map((b, i) => ({ uuid: 'u' + i, ...b })) });
+const gespielt = (Reaktion, mehr) => ({ art: 'gespielt', zeile: { Datum: '2026-12-23', Playlist: 'Radio', 'Nr.': 1, 'Künstler': '=K', Titel: '1979', Reaktion, Score: 1.2, 'Spotify-Kennung': 'spotify:track:r1' }, ...mehr });
+
+test('Radio: eine Zeile je Song, Reaktion wird geändert, Texte bleiben Text, Vorrat wird abgehakt', () => {
+  const k = katalog(), s = lade({}, undefined, k);
+  assert.deepEqual(radio(s, 'schreiben', gespielt('gehört'), gespielt('Like'), gespielt('gehört')), { ergebnisse: { u0: 'ok', u1: 'ok', u2: 'ok' } });
+  assert.equal(k.Songs.werte.length, 3);
+  assert.deepEqual(k.Songs.werte[2].slice(1), ['Radio', 1, '=K', '1979', 'Like', 1.2, 'spotify:track:r1']);
+  assert.ok(k.Songs.werte[2][0] instanceof Date);
+  assert.equal(k.Songs.werte[1][5], 'keine'); // die Zeile der Bus-Playlist bleibt
+  assert.deepEqual(k.Vorrat.werte.map(z => z[2]), ['Status', 'gespielt', 'offen']);
+  radio(s, 'schreiben', gespielt('gehört', { zurueck: true }));
+  assert.equal(k.Songs.werte[2][5], 'gehört');
+});
+test('Radio: liest den Hörkatalog ohne Gedankentexte, ein fehlender Reiter ist kein Fehler', () => {
+  const r = radio(lade({}, undefined, katalog()), 'lesen');
+  assert.deepEqual([r.songs[1][0], r.gewichte[1], r.vorratLauf, r.auffuellen.geht], ['2026-12-13', ['x', 0.4], [], false]);
+  assert.equal(JSON.stringify(r).includes('privat'), false);
+});
+test('Radio: derselbe Gedanke wird nur einmal eingetragen, Unbekanntes abgelehnt', () => {
+  const k = katalog(), s = lade({}, undefined, k), g = { art: 'gedanke', text: '7/4 = gut', zeile: { Datum: '2026-12-23', 'Künstler': 'K', Song: 'T', Quelle: 'Radio (Player)', 'Spotify-Kennung': 'r1' } };
+  assert.deepEqual(radio(s, 'schreiben', g, g, { art: 'neu' }, gespielt('Like', { zeile: { 'Spotify-Kennung': '' } })).ergebnisse, { u0: 'ok', u1: 'ok', u2: 'abgelehnt', u3: 'abgelehnt' });
+  assert.deepEqual(k.Notizen.werte.slice(2).map(z => z.slice(1)), [['K', 'T', '7/4 = gut', 'Radio (Player)', 'r1']]);
+});
+test('Vorrat auffüllen startet genau die hinterlegte Aufgabe, höchstens einmal in 25 Minuten', () => {
+  const s = lade({ '/v1/claude_code/routines/trig_1/fire': () => [200, {}] }, undefined, katalog()), los = () => radio(s, 'schreiben', { art: 'auffuellen' }).ergebnisse.u0;
+  assert.equal(los(), 'abgelehnt');
+  Object.assign(s.speicher, { RADIO_ADRESSE: 'https://boese.example/fire', RADIO_TOKEN: ' tok ' });
+  assert.equal(los(), 'abgelehnt');
+  assert.equal(s.anfragen.length, 0);
+  s.speicher.RADIO_ADRESSE = 'https://api.anthropic.com/v1/claude_code/routines/trig_1/fire';
+  assert.deepEqual([los(), los(), s.anfragen.length, s.anfragen[0].headers.Authorization], ['ok', 'abgelehnt', 1, 'Bearer tok']);
 });

@@ -3,13 +3,15 @@
 import { anwenden } from './befehle.js';
 
 // Diese Felder übernimmt die App unverändert aus der Antwort, sofern sie da sind.
+// Das Radio nutzt denselben Abgleich mit eigenen Feldern und Befehlen (radio.js).
 const FELDER = ['aufgaben', 'routinen', 'termine', 'tage', 'standards', 'hinweise', 'hinweiseWeg', 'orte', 'startorte', 'kacheln', 'heuteSeite'];
 
 /**
  * sende(befehle) → Antwort des Google-Skripts oder Error mit .art
  * speichere(stand), stand (Startwert), geaendert(), melde(text)
+ * wirkung(stand, befehle) → Stand danach; kern: das Feld, das in jeder vollständigen Antwort steht
  */
-export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, jetzt = Date.now }) {
+export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, jetzt = Date.now, wirkung = anwenden, felder = FELDER, kern = 'aufgaben' }) {
   const s = { termineFehler: false, zeit: 0, dauer: 0, befehle: [], ...stand };
   let laeuft = null, fehler = '';
   const fertig = () => { speichere(s); geaendert(); };
@@ -24,12 +26,12 @@ export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, je
       const e = (r.ergebnisse || {})[b.uuid];
       if (e !== 'ok' && e !== 'abgelehnt') continue; // bleibt in der Warteschlange
       s.befehle = s.befehle.filter(x => x.uuid !== b.uuid);
-      if (e === 'ok') Object.assign(s, anwenden(s, [b]));
+      if (e === 'ok') Object.assign(s, wirkung(s, [b]));
       else melde(b.art === 'neu' ? `„${b.inhalt}“ wurde nicht angelegt. Bitte anders schreiben.` : 'Die Änderung wurde nicht angenommen und ist zurückgenommen.');
     }
-    for (const f of FELDER) if (r[f]) s[f] = r[f];
+    for (const f of felder) if (r[f]) s[f] = r[f];
     if (r.termine || r.kalenderFehler) s.termineFehler = !r.termine;
-    if (r.aufgaben) { s.zeit = jetzt(); s.dauer = s.zeit - beginn; }
+    if (r[kern]) { s.zeit = jetzt(); s.dauer = s.zeit - beginn; }
     fertig();
   }
 
@@ -38,7 +40,7 @@ export function erstelleAbgleich({ stand, speichere, sende, geaendert, melde, je
     fehler: () => fehler,
     laeuft: () => !!laeuft,
     /** Stand samt noch nicht bestätigter Änderungen */
-    sicht: () => anwenden(s, s.befehle),
+    sicht: () => wirkung(s, s.befehle),
     /** Änderung vormerken. Gesendet wird sie erst nach der Frist, bis dahin lässt sie sich zurücknehmen. */
     befehl(b, frist) { s.befehle = [...s.befehle, { ...b, ab: jetzt() + frist }]; fertig(); },
     zurueck(uuid) { s.befehle = s.befehle.filter(b => b.uuid !== uuid); fertig(); },

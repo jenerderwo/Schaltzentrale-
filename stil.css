@@ -13,12 +13,12 @@ a{color:inherit}
 .pane{flex:0 0 100%;width:100%;height:100%;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;padding:calc(14px + env(safe-area-inset-top,0px)) max(5vw,16px,env(safe-area-inset-right,0px)) 40px max(5vw,16px,env(safe-area-inset-left,0px))}
 .in{max-width:760px;margin:0 auto}
 .kicker{color:var(--soft);font-size:14px;margin:0 0 4px}
-.tabs{position:fixed;left:0;right:0;bottom:0;height:calc(var(--tab) + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--wash);border-top:1px solid var(--hair);z-index:10}
+.tabs{position:fixed;left:0;right:0;bottom:0;height:calc(var(--tab) + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--wash);border-top:1px solid var(--hair);z-index:10}
 .tabs button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12.5px;font-weight:600;color:var(--soft);min-height:44px}
 .tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-current=true]{color:var(--clay)}
 .tabs button:focus-visible{outline:2px solid var(--clay);outline-offset:-4px;border-radius:8px}
-@media(min-width:900px){.tabs{top:0;bottom:auto;height:var(--tab);padding:0 4vw;grid-template-columns:repeat(5,auto);justify-content:center;gap:28px;border-top:0;border-bottom:1px solid var(--hair)}.tabs button{flex-direction:row;gap:8px;font-size:15px}.track{inset:var(--tab) 0 0 0}}
+@media(min-width:900px){.tabs{top:0;bottom:auto;height:var(--tab);padding:0 4vw;grid-auto-columns:auto;justify-content:center;gap:28px;border-top:0;border-bottom:1px solid var(--hair)}.tabs button{flex-direction:row;gap:8px;font-size:15px}.track{inset:var(--tab) 0 0 0}}
 /* Kacheln */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tile{display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:84px;padding:12px;border-radius:14px;background:var(--wash);text-decoration:none;border:1px solid transparent}
@@ -131,8 +131,41 @@ li[data-det]{cursor:pointer}
 .breit{width:100%}
 .paar{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 dialog .act{padding:6px 0 0}
-dialog .haken{display:flex;align-items:center;gap:10px;min-height:44px}
-dialog .haken input{width:22px;height:22px;min-height:0;flex:none}
+.haken{display:flex;align-items:center;gap:10px;min-height:44px}
+.haken input{width:22px;height:22px;min-height:0;flex:none}
 .wahl{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 0;cursor:pointer}
 .wahl .sub{display:block}
 .wahl:focus-visible,[data-det]:focus-visible{outline:2px solid var(--clay);outline-offset:2px;border-radius:6px}
+/* Radio */
+[hidden]{display:none!important}
+.tabs:has(:nth-child(6)) button{font-size:clamp(10.5px,3.1vw,12.5px)}
+.spieler{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px 14px;align-items:center;margin-top:14px}
+.bild{aspect-ratio:1;border-radius:12px;background:var(--wash);overflow:hidden}
+.bild img{display:block;width:100%;height:100%;object-fit:cover}
+.herkunft{font-size:13px;font-weight:700;color:var(--clay)}
+.titel{font-family:"Fraunces",Georgia,serif;font-weight:600;font-size:22px;line-height:1.15;overflow-wrap:anywhere}
+.kuenstler{font-weight:600}
+.fortschritt,.tasten,.gedanke{grid-column:1/-1}
+.fortschritt{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+.schiene{flex:1;height:4px;border-radius:4px;background:var(--hair);overflow:hidden}
+.schiene div{height:100%;width:0;background:var(--clay)}
+.tasten{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tasten button{display:grid;place-items:center;min-height:64px;border:1px solid var(--hair);border-radius:16px;background:var(--wash);color:var(--ink);cursor:pointer}
+.tasten button:disabled{opacity:.45}
+.tasten button:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
+.tasten svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tasten [data-r=play]{background:var(--clay);border-color:var(--clay);color:#fff}
+.tasten [aria-pressed=true]{background:var(--claywash);border-color:var(--clay);color:var(--clay)}
+.tasten [aria-pressed=true] svg{fill:currentColor}
+#radioStart{margin-top:12px}
+a.btn{display:grid;place-items:center;text-decoration:none}
+#radioAnmelden input,.suche{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1.5px solid var(--hair);background:var(--wash);color:var(--ink);min-height:48px}
+.adresse{font-weight:600;color:var(--ink);overflow-wrap:anywhere;user-select:all}
+.knapp{color:var(--clay);font-weight:600}
+.lied{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lied .sub{display:block}
+.reaktion{color:var(--soft)}
+.reaktion.like{color:var(--clay)}
+.tagkopf{font-size:13px;font-weight:700;color:var(--soft);padding:14px 0 4px}
+#radioVerlauf .act{padding-left:0}
+.act a{font-size:14px;font-weight:600;border:1px solid var(--sage);background:var(--sagewash);border-radius:10px;padding:0 12px;min-height:40px;display:grid;place-items:center;text-decoration:none}
