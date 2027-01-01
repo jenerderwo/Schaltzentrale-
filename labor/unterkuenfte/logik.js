@@ -1,9 +1,15 @@
 // Bewährte Unterkünfte. { id, name, ort, link, von, bis, preis: gesamt oder null, wieder: 'ja'|'vielleicht'|'nein', gut, schlecht, kurz: Beschreibung, fehlt bei älteren Einträgen }
-import { leseBetrag } from './geld.js';
+import { euro, leseBetrag } from './geld.js';
 import { tageZwischen } from './tage.js';
 
 export const naechte = u => u.von && u.bis ? Math.max(0, tageZwischen(u.von, u.bis)) : 0;
 export const jeNacht = u => u.preis !== null && naechte(u) ? Math.round(u.preis / naechte(u)) : null;
+/** Zeile unter dem Preisfeld, während David tippt: der Preis je Nacht oder was dafür noch fehlt. */
+export function nachtHinweis({ preis, von, bis }) {
+  const p = preis.trim() ? leseBetrag(preis) : null, u = { preis: p, von, bis };
+  if (p === null) return '';
+  return jeNacht(u) !== null ? `Das sind ${euro(jeNacht(u))} pro Nacht bei ${naechte(u)} ${naechte(u) === 1 ? 'Nacht' : 'Nächten'}.` : 'Trag An- und Abreise ein, dann rechne ich den Preis pro Nacht aus.';
+}
 const RANG = { ja: 0, vielleicht: 1, nein: 2 };
 const glatt = s => String(s || '').toLowerCase();
 /** Alle Wörter müssen vorkommen. „Nie wieder“ steht unten, sonst das Neueste zuerst. */

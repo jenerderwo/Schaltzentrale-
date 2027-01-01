@@ -1,11 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alsText, jeNacht, karte, naechte, pruefe, suche } from './logik.js';
+import { alsText, jeNacht, karte, nachtHinweis, naechte, pruefe, suche } from './logik.js';
 const U = (name, m) => ({ name, kurz: '', ort: '', link: '', von: '', bis: '', preis: null, wieder: 'ja', gut: '', schlecht: '', ...m });
 test('Nächte und Preis je Nacht', () => {
   const u = U('a', { von: '2026-08-03', bis: '2026-08-08', preis: 402 });
   assert.deepEqual([naechte(u), jeNacht(u)], [5, 80]);
   assert.deepEqual([naechte(U('a')), jeNacht(U('a', { preis: 10 })), jeNacht(U('a', { von: '2026-01-01', bis: '2026-01-01', preis: 5 }))], [0, null, null]);
+});
+test('Hinweis unter dem Preis', () => {
+  const f = { preis: '402', von: '2026-08-03', bis: '2026-08-08' };
+  assert.match(nachtHinweis(f), /^Das sind 80\s€ pro Nacht bei 5 Nächten\.$/);
+  assert.match(nachtHinweis({ ...f, bis: '2026-08-04' }), /bei 1 Nacht\./);
+  assert.match(nachtHinweis({ ...f, bis: '' }), /An- und Abreise/);
+  assert.match(nachtHinweis({ ...f, bis: '2026-08-01' }), /An- und Abreise/);
+  assert.deepEqual([nachtHinweis({ ...f, preis: '' }), nachtHinweis({ ...f, preis: 'viel' })], ['', '']);
 });
 test('Suche: alle Wörter, „nein“ unten, Neuestes zuerst', () => {
   const l = [U('Alt', { von: '2020-01-01', gut: 'ruhig, Sauna' }), U('Nie', { wieder: 'nein', von: '2026-01-01' }), U('Neu', { von: '2025-01-01', ort: 'Seeland' })];

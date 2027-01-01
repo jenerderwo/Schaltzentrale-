@@ -1,4 +1,4 @@
-import { alsText, jeNacht, karte, naechte, pruefe, suche } from './logik.js';
+import { alsText, jeNacht, karte, nachtHinweis, naechte, pruefe, suche } from './logik.js';
 import { euro } from './geld.js';
 
 const WIEDER = { ja: 'Wieder hin', vielleicht: 'Vielleicht wieder', nein: 'Nie wieder' };
@@ -13,10 +13,11 @@ export default {
     const alle = () => s.namen().filter(n => n.startsWith('u-')).map(n => s.lies(n)).filter(Boolean);
     let offen = '', frage = '', form = null; // form: Eintrag, der gerade bearbeitet wird
     const datum = d => d.split('-').reverse().join('.');
-    const unter = u => [u.ort, u.von && u.von.slice(0, 4), jeNacht(u) !== null && `${euro(jeNacht(u))} je Nacht`].filter(Boolean).join(' · ');
+    const unter = u => [u.ort, u.von && u.von.slice(0, 4), u.preis !== null && jeNacht(u) === null && `${euro(u.preis)} zusammen`].filter(Boolean).join(' · ');
+    const nacht = u => jeNacht(u) === null ? '' : `<span class="nacht"><b>${w.esc(euro(jeNacht(u)))}</b> pro Nacht</span>`;
     function liste() {
       const l = suche(alle(), frage);
-      $('#treffer').innerHTML = l.map(u => `<li data-id="${w.esc(u.id)}"><button type="button" class="eintrag" aria-expanded="${offen === u.id}"><span><b>${w.esc(u.name)}</b>${u.kurz ? `<span class="kurz">${w.esc(u.kurz)}</span>` : ''}<span class="sub">${w.esc(unter(u))}</span></span><span class="marke ${u.wieder}">${WIEDER[u.wieder]}</span></button>
+      $('#treffer').innerHTML = l.map(u => `<li data-id="${w.esc(u.id)}"><button type="button" class="eintrag" aria-expanded="${offen === u.id}"><span><b>${w.esc(u.name)}</b>${u.kurz ? `<span class="kurz">${w.esc(u.kurz)}</span>` : ''}<span class="sub">${w.esc(unter(u))}</span>${nacht(u)}</span><span class="marke ${u.wieder}">${WIEDER[u.wieder]}</span></button>
         ${offen === u.id ? `<div>${u.gut ? `<p><b>Gut:</b> ${w.esc(u.gut)}</p>` : ''}${u.schlecht ? `<p><b>Nicht so gut:</b> ${w.esc(u.schlecht)}</p>` : ''}${u.von ? `<p class="sub">${datum(u.von)}${u.bis ? ` bis ${datum(u.bis)}, ${naechte(u)} ${naechte(u) === 1 ? 'Nacht' : 'Nächte'}` : ''}${u.preis !== null ? `, zusammen ${euro(u.preis)}` : ''}</p>` : ''}
           <div class="knoepfe">${u.link ? `<a class="btn" href="${w.esc(u.link)}" target="_blank" rel="noopener noreferrer">Seite öffnen</a>` : ''}<a class="btn leise" href="${w.esc(karte(u))}" target="_blank" rel="noopener noreferrer">Karte</a><button type="button" class="btn leise" data-a="teilen">Schicken</button><button type="button" class="btn leise" data-a="aendern">Ändern</button><button type="button" class="btn leise" data-a="loeschen">Löschen</button></div></div>` : ''}</li>`).join('') || `<li class="note">${frage ? 'Dazu gibt es nichts.' : 'Noch keine Unterkunft festgehalten.'}</li>`;
     }
@@ -29,10 +30,12 @@ export default {
       flaeche.innerHTML = `<form autocomplete="off">${feld('name', 'Name', 'maxlength="100" required')}<label for="kurz">Kurze Beschreibung</label><textarea id="kurz" name="kurz" rows="2" maxlength="300" placeholder="z. B. kleines Haus am Waldrand, Platz für vier">${w.esc(u.kurz)}</textarea>${feld('ort', 'Ort', 'maxlength="100"')}
         <label>Wieder hin?</label><div class="drei">${Object.entries(WIEDER).map(([k, t]) => `<label class="wahl"><input type="radio" name="wieder" value="${k}"${(u.wieder || 'ja') === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
         <label for="gut">Was war gut?</label><textarea id="gut" name="gut" rows="2" maxlength="1000">${w.esc(u.gut)}</textarea><label for="schlecht">Was nicht?</label><textarea id="schlecht" name="schlecht" rows="2" maxlength="1000">${w.esc(u.schlecht)}</textarea>
-        <div class="paar"><div>${feld('von', 'Anreise', 'type="date"')}</div><div>${feld('bis', 'Abreise', 'type="date"')}</div></div>${feld('preis', 'Preis zusammen in €', 'inputmode="decimal"')}${feld('link', 'Link', 'inputmode="url" maxlength="500"')}
+        <div class="paar"><div>${feld('von', 'Anreise', 'type="date"')}</div><div>${feld('bis', 'Abreise', 'type="date"')}</div></div>${feld('preis', 'Preis zusammen in €', 'inputmode="decimal"')}<p class="note" id="jeNacht" role="status"></p>${feld('link', 'Link', 'inputmode="url" maxlength="500"')}
         <p class="meldung" id="fehler" role="alert"></p><div class="knoepfe"><button class="btn">Sichern</button><button type="button" class="btn leise" data-a="abbrechen">Abbrechen</button></div></form>`;
       if (typeof u.preis === 'number') $('#preis').value = String(u.preis).replace('.', ',');
+      rechne();
     }
+    const rechne = () => { $('#jeNacht').textContent = nachtHinweis({ preis: $('#preis').value, von: $('#von').value, bis: $('#bis').value }); };
     const TUN = {
       neu: () => { form = {}; zeichne(); $('#name').focus(); }, abbrechen: () => { form = null; zeichne(); },
       aendern: id => { form = s.lies('u-' + id); zeichne(); },
@@ -45,7 +48,7 @@ export default {
       if (b.dataset.a) return TUN[b.dataset.a](id);
       if (id) { offen = offen === id ? '' : id; liste(); }
     });
-    flaeche.addEventListener('input', e => { if (e.target.id === 'suche') { frage = e.target.value; liste(); } });
+    flaeche.addEventListener('input', e => { if (e.target.id === 'suche') { frage = e.target.value; liste(); } else if (form) rechne(); });
     flaeche.addEventListener('submit', e => {
       e.preventDefault();
       const r = pruefe(Object.fromEntries(new FormData(e.target)));
