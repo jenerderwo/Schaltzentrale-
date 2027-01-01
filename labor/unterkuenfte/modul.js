@@ -16,7 +16,7 @@ export default {
     const unter = u => [u.ort, u.von && u.von.slice(0, 4), jeNacht(u) !== null && `${euro(jeNacht(u))} je Nacht`].filter(Boolean).join(' · ');
     function liste() {
       const l = suche(alle(), frage);
-      $('#treffer').innerHTML = l.map(u => `<li data-id="${w.esc(u.id)}"><button type="button" class="eintrag" aria-expanded="${offen === u.id}"><span><b>${w.esc(u.name)}</b><span class="sub">${w.esc(unter(u))}</span></span><span class="marke ${u.wieder}">${WIEDER[u.wieder]}</span></button>
+      $('#treffer').innerHTML = l.map(u => `<li data-id="${w.esc(u.id)}"><button type="button" class="eintrag" aria-expanded="${offen === u.id}"><span><b>${w.esc(u.name)}</b>${u.kurz ? `<span class="kurz">${w.esc(u.kurz)}</span>` : ''}<span class="sub">${w.esc(unter(u))}</span></span><span class="marke ${u.wieder}">${WIEDER[u.wieder]}</span></button>
         ${offen === u.id ? `<div>${u.gut ? `<p><b>Gut:</b> ${w.esc(u.gut)}</p>` : ''}${u.schlecht ? `<p><b>Nicht so gut:</b> ${w.esc(u.schlecht)}</p>` : ''}${u.von ? `<p class="sub">${datum(u.von)}${u.bis ? ` bis ${datum(u.bis)}, ${naechte(u)} ${naechte(u) === 1 ? 'Nacht' : 'Nächte'}` : ''}${u.preis !== null ? `, zusammen ${euro(u.preis)}` : ''}</p>` : ''}
           <div class="knoepfe">${u.link ? `<a class="btn" href="${w.esc(u.link)}" target="_blank" rel="noopener noreferrer">Seite öffnen</a>` : ''}<a class="btn leise" href="${w.esc(karte(u))}" target="_blank" rel="noopener noreferrer">Karte</a><button type="button" class="btn leise" data-a="teilen">Schicken</button><button type="button" class="btn leise" data-a="aendern">Ändern</button><button type="button" class="btn leise" data-a="loeschen">Löschen</button></div></div>` : ''}</li>`).join('') || `<li class="note">${frage ? 'Dazu gibt es nichts.' : 'Noch keine Unterkunft festgehalten.'}</li>`;
     }
@@ -26,7 +26,7 @@ export default {
         return liste();
       }
       const u = form, feld = (n, t, m = '') => `<label for="${n}">${t}</label><input id="${n}" name="${n}" value="${w.esc(u[n] ?? '')}" ${m}>`;
-      flaeche.innerHTML = `<form autocomplete="off">${feld('name', 'Name', 'maxlength="100" required')}${feld('ort', 'Ort', 'maxlength="100"')}
+      flaeche.innerHTML = `<form autocomplete="off">${feld('name', 'Name', 'maxlength="100" required')}<label for="kurz">Kurze Beschreibung</label><textarea id="kurz" name="kurz" rows="2" maxlength="300" placeholder="z. B. kleines Haus am Waldrand, Platz für vier">${w.esc(u.kurz)}</textarea>${feld('ort', 'Ort', 'maxlength="100"')}
         <label>Wieder hin?</label><div class="drei">${Object.entries(WIEDER).map(([k, t]) => `<label class="wahl"><input type="radio" name="wieder" value="${k}"${(u.wieder || 'ja') === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
         <label for="gut">Was war gut?</label><textarea id="gut" name="gut" rows="2" maxlength="1000">${w.esc(u.gut)}</textarea><label for="schlecht">Was nicht?</label><textarea id="schlecht" name="schlecht" rows="2" maxlength="1000">${w.esc(u.schlecht)}</textarea>
         <div class="paar"><div>${feld('von', 'Anreise', 'type="date"')}</div><div>${feld('bis', 'Abreise', 'type="date"')}</div></div>${feld('preis', 'Preis zusammen in €', 'inputmode="decimal"')}${feld('link', 'Link', 'inputmode="url" maxlength="500"')}

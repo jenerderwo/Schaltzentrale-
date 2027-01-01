@@ -10,3 +10,4 @@
 .wahl span{display:grid;place-items:center;text-align:center;min-height:52px;padding:4px 6px;border:1px solid var(--hair);border-radius:12px;background:var(--wash);cursor:pointer}
 .wahl input:checked+span{background:var(--claywash);border-color:var(--clay);color:var(--clay)}
 .wahl input:focus-visible+span{outline:2px solid var(--clay);outline-offset:2px}
+.eintrag .kurz{display:block;margin:2px 0}

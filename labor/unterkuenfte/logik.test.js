@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { alsText, jeNacht, karte, naechte, pruefe, suche } from './logik.js';
-const U = (name, m) => ({ name, ort: '', link: '', von: '', bis: '', preis: null, wieder: 'ja', gut: '', schlecht: '', ...m });
+const U = (name, m) => ({ name, kurz: '', ort: '', link: '', von: '', bis: '', preis: null, wieder: 'ja', gut: '', schlecht: '', ...m });
 test('Nächte und Preis je Nacht', () => {
   const u = U('a', { von: '2026-08-03', bis: '2026-08-08', preis: 402 });
   assert.deepEqual([naechte(u), jeNacht(u)], [5, 80]);
@@ -21,6 +21,15 @@ test('Eingaben prüfen', () => {
   assert.match(pruefe({ ...f, preis: 'viel' }).fehler, /Zahl/);
   assert.match(pruefe({ ...f, von: '2026-02-02', bis: '2026-02-01' }).fehler, /Abreise/);
   assert.equal(pruefe({ ...f, preis: '320,50 €' }).u.preis, 320.5);
+});
+test('Beschreibung: gesichert, gefunden, verschickt; ältere Einträge ohne sie gehen weiter', () => {
+  const f = { name: 'Hütte', kurz: ' Haus am Waldrand ', ort: '', link: '', von: '', bis: '', preis: '', wieder: 'ja', gut: '', schlecht: '' };
+  const { u } = pruefe(f), alt = U('Alt'); delete alt.kurz;
+  assert.equal(u.kurz, 'Haus am Waldrand');
+  assert.deepEqual(suche([alt, u], 'waldrand').map(x => x.name), ['Hütte']);
+  assert.deepEqual(suche([alt, u], 'undefined'), []);
+  assert.equal(alsText(u), 'Hütte\nHaus am Waldrand');
+  assert.equal(alsText(alt), 'Alt');
 });
 test('Karte und Text', () => {
   assert.equal(karte(U('Hütte & See', { ort: 'Dorf' })), 'https://www.google.com/maps/search/?api=1&query=H%C3%BCtte%20%26%20See%2C%20Dorf');
