@@ -238,6 +238,7 @@ function labor_unterwegs_pruefen() {
 function labor_urlaub(anfrage) {
   if (anfrage.art === 'dokumente') return { dokumente: labor_urlaub_dokumente_() };
   if (anfrage.art === 'anlegen') return labor_urlaub_anlegen_(anfrage);
+  if (anfrage.art === 'dateien') return labor_urlaub_dateien_(anfrage);
   const sperre = LockService.getScriptLock();
   if (!sperre.tryLock(15000)) return { fehler: 'besetzt' };
   try {
@@ -256,7 +257,7 @@ function labor_urlaub(anfrage) {
       Object.keys(ergebnisse).forEach(function (u) { merker.put('urlaub-' + u, ergebnisse[u], 21600); });
       doc = DocumentApp.openById(anfrage.id); // frisch, samt dem, was andere inzwischen geschrieben haben
     }
-    return { id: anfrage.id, titel: doc.getName(), url: doc.getUrl(), absaetze: labor_urlaub_absaetze_(doc.getBody()), ergebnisse: ergebnisse };
+    return { id: anfrage.id, titel: doc.getName(), url: doc.getUrl(), absaetze: labor_urlaub_absaetze_(doc.getBody()), ergebnisse: ergebnisse, zeile: 1000 }; // zeile: so lang darf eine neue sein
   } finally {
     sperre.releaseLock();
   }
@@ -371,7 +372,7 @@ function labor_urlaub_befehl_(body, b) {
     return 'ok';
   }
   if (b.art === 'neu') {
-    const text = labor_urlaub_kurz_(b.text).slice(0, 200), zeilen = labor_urlaub_zeilen_(body);
+    const text = labor_urlaub_kurz_(b.text).slice(0, 1000), zeilen = labor_urlaub_zeilen_(body);
     if (!text) return 'weg';
     // Heißt die Liste inzwischen anders, kommt es auf die, die jetzt an ihrer Stelle steht. Getipptes geht nie verloren.
     const koepfe = zeilen.filter(function (z) { return z.titel; }), gleiche = koepfe.filter(function (z) { return z.text === b.titel; });
@@ -393,6 +394,28 @@ function labor_urlaub_befehl_(body, b) {
     return antwort;
   }
   return 'weg';
+}
+
+/**
+ * Dateien für „Unterlagen“: { worte: ['Ort', …] } → { passt: Dateien, in denen ein Wort vorkommt, neu: zuletzt hinzugefügte PDFs und Bilder }.
+ * Liest nur Namen und Adressen, nie den Inhalt, und ändert nichts.
+ */
+function labor_urlaub_dateien_(anfrage) {
+  const suche = labor_urlaub_einstellung_().suche.toLowerCase(), gesehen = {};
+  const nimm = function (abfrage, hoechstens, zeigen) {
+    const treffer = DriveApp.searchFiles(abfrage + ' and trashed = false'), r = [];
+    for (let i = 0; i < hoechstens && treffer.hasNext(); i++) {
+      const d = treffer.next(), art = d.getMimeType(), titel = d.getName();
+      if (gesehen[d.getId()] || titel.toLowerCase().indexOf(suche) >= 0 || !/pdf|^image\/|google-apps\.(document|spreadsheet|presentation)|msword|officedocument|pkpass|text\/(plain|html|calendar)/.test(art)) continue;
+      r.push({ id: d.getId(), titel: titel, art: art, url: d.getUrl(), um: d.getDateCreated().getTime() });
+    }
+    r.sort(function (a, b) { return b.um - a.um; });
+    return r.slice(0, zeigen).map(function (d) { gesehen[d.id] = true; return d; });
+  };
+  const worte = (anfrage.worte || []).slice(0, 3).map(function (s) { return labor_urlaub_kurz_(s).replace(/["\\]/g, '').slice(0, 60); }).filter(String);
+  const passt = worte.length ? nimm('(' + worte.map(function (s) { return 'fullText contains "' + s + '"'; }).join(' or ') + ')', 60, 12) : [];
+  const seit = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 19);
+  return { passt: passt, neu: nimm('(mimeType = "application/pdf" or mimeType contains "image/") and modifiedDate > "' + seit + '"', 150, 10) };
 }
 
 /** Neues Dokument für die nächste Reise. Liegt danach in „Meine Ablage“; geteilt wird es von Hand. */

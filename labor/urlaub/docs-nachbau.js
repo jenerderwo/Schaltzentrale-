@@ -18,7 +18,7 @@ export function absatz(text, { durch = false, typ = 'P', glyph = null, heading =
 }
 export function lade(docs, einstellungen = {}, extra = {}) {
   const angelegt = [], merker = {};
-  const datei = (id, d) => ({ getId: () => id, getName: () => d.titel, getMimeType: () => 'application/vnd.google-apps.' + (d.art || 'document'), isTrashed: () => !!d.papierkorb, getLastUpdated: () => new Date(d.um || 0) });
+  const datei = (id, d) => ({ getId: () => id, getName: () => d.titel, getMimeType: () => d.mime || 'application/vnd.google-apps.' + (d.art || 'document'), isTrashed: () => !!d.papierkorb, getLastUpdated: () => new Date(d.um || 0), getDateCreated: () => new Date(d.um || 0), getUrl: () => 'https://drive.google.com/file/d/' + id + '/view?usp=drivesdk' });
   const doc = id => { const d = docs[id]; const body = {
     getNumChildren: () => d.teile.length, getChild: i => d.teile[i],
     insertParagraph(i, t) { const p = typeof t === 'string' ? absatz(t, { durch: d.teile[i - 1]?.zeichen.at(-1)?.d }) : t; d.teile.splice(i, 0, p); return p; },
@@ -28,7 +28,7 @@ export function lade(docs, einstellungen = {}, extra = {}) {
     console: { error() {} }, EINSTELLUNGEN: einstellungen,
     CacheService: { getScriptCache: () => ({ get: k => merker[k] ?? null, put: (k, w) => { merker[k] = w; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-    DriveApp: { searchFiles: q => { const l = Object.entries(docs).filter(([, d]) => !d.unauffindbar && d.titel.includes(/contains "([^"]*)"/.exec(q)[1])); return { hasNext: () => l.length > 0, next: () => datei(...l.shift()) }; }, getFileById: id => { if (!docs[id]) throw new Error('weg'); return datei(id, docs[id]); } },
+    DriveApp: { searchFiles: q => { extra.abfragen?.push(q); const l = Object.entries(docs).filter(([, d]) => /modifiedDate/.test(q) ? /pdf|image/.test(d.mime || '') : /fullText/.test(q) ? [...q.matchAll(/fullText contains "([^"]*)"/g)].some(m => (d.titel + (d.inhalt || '')).includes(m[1])) : !d.unauffindbar && d.titel.includes(/contains "([^"]*)"/.exec(q)[1])); return { hasNext: () => l.length > 0, next: () => datei(...l.shift()) }; }, getFileById: id => { if (!docs[id]) throw new Error('weg'); return datei(id, docs[id]); } },
     DocumentApp: { ElementType: TYP, ParagraphHeading: { NORMAL: 'N' }, openById: doc, create(titel) { docs.neu = { titel, unauffindbar: true, teile: [absatz('')] }; angelegt.push(titel); return doc('neu'); } }
   });
   vm.runInContext(fs.readFileSync(new URL('./skript.gs', import.meta.url), 'utf8'), c);

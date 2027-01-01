@@ -38,3 +38,5 @@ details[open]>summary::before{transform:rotate(90deg);transform-origin:5px 55%}
 .schalter [aria-pressed=true]{background:var(--clay);color:var(--bg)}
 .vor .ding{flex:1}
 .sub.spaetDran{color:var(--clay);font-weight:600}
+a.ding{color:inherit;text-decoration:none}
+#unterlagen h2{margin-top:0}#unterlagen a b{text-decoration:underline;text-underline-offset:3px}

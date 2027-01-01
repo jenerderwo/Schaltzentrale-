@@ -1,6 +1,7 @@
 // Urlaub: Countdown und gemeinsame Packliste. Quelle ist ein Google-Dokument, das auch andere bearbeiten.
 import { absaetzeAus, alsText, amWeg, deute, erstMorgens, fehltVielleicht, fuerNaechste, mitWartenden, offen, reisestand, schonDrauf, tageBis, VOR_DER_TUER, ziel } from './logik.js';
 import { alsZeile, ersteAnsicht, istPlanung, PLANUNG, planVorlage, punkte } from './planen.js';
+import { alsUnterlage, artName, ausDatei, istUnterlagen, offeneUnterlagen, suchworte, UNTERLAGEN } from './unterlagen.js';
 import { ausVorlagen, beschreibung, deuteVorlagen, ergaenzeListen, leseReisezeit, listenName, naechte, ordneReisen, passendeLaenge, relevant, standardListen, standardReise, zeitAusKopf } from './reisen.js';
 import { deute as deuteErkenntnisse, istErkenntnisDokument } from '../erkenntnisse/logik.js';
 
@@ -14,11 +15,11 @@ function lade(w) {
   const s = w.speicher, doc = s.lies('_stand');
   const warten = s.lies('_warten', []).filter(b => b.doc === doc?.id);
   const g = deute(doc?.absaetze), ohne = (doc && s.lies('ohne:' + doc.id)) || [], mitNamen = !!doc?.absaetze?.length;
-  const namen = standardListen(deuteVorlagen(s.lies('_vorlagen', []))), alle = mitWartenden(g, warten).listen, liste = alle.find(l => istPlanung(l.name));
-  const listen = ergaenzeListen(alle.filter(l => l !== liste), mitNamen ? namen : []).filter(l => !ohne.includes(l.name)); // ohne: für diese Reise entfernt
+  const namen = standardListen(deuteVorlagen(s.lies('_vorlagen', []))), alle = mitWartenden(g, warten).listen, liste = alle.find(l => istPlanung(l.name)), mappe = alle.find(l => istUnterlagen(l.name));
+  const listen = ergaenzeListen(alle.filter(l => l !== liste && l !== mappe), mitNamen ? namen : []).filter(l => !ohne.includes(l.name)); // ohne: für diese Reise entfernt
   const heute = w.daten().heute;
   const zeit = (doc && s.lies('zeit:' + doc.id)) || zeitAusKopf(g.kopf, s.lies('_dokumente', []).find(d => d.id === doc?.id)?.geaendert, heute);
-  return { was: beschreibung(g.kopf, heute), plan: { liste, namen, ...punkte(liste, namen, heute) }, doc, warten, g, alle, ohne, listen, heute, zeit, reise: reisestand(zeit, heute) };
+  return { mappe, unterlagen: offeneUnterlagen(mappe), was: beschreibung(g.kopf, heute), plan: { liste, namen, ...punkte(liste, namen, heute) }, doc, warten, g, alle, ohne, listen, heute, zeit, reise: reisestand(zeit, heute) };
 }
 
 let nachlauf;
@@ -50,11 +51,11 @@ export default {
 
   seite(flaeche, w) {
     const s = w.speicher, $ = q => flaeche.querySelector(q);
-    let dokumente = s.lies('_dokumente', []), liste = s.lies('_liste', ''), ansicht = 'liste', meldung = '', hinweis = '', laedt = false, nochmal = false, erreicht = true, neu = null, listeNeu = false, modus = '', planNeu = { was: '', bis: '', wer: '' }, planAuf = null, uhr, zuletzt = 0, tag = w.daten().heute;
+    let dokumente = s.lies('_dokumente', []), liste = s.lies('_liste', ''), ansicht = 'liste', meldung = '', hinweis = '', laedt = false, nochmal = false, erreicht = true, neu = null, listeNeu = false, modus = '', planNeu = { was: '', bis: '', wer: '' }, planAuf = null, unterlage = null, uhr, zuletzt = 0, tag = w.daten().heute;
     const versucht = new Set(); // schon gesendet, aber ohne Ergebnis: nicht pausenlos wiederholen
     const frisch = new Set(); // gerade abgehakt: bleibt an seiner Stelle, damit unter dem Finger nichts verrutscht
 
-    flaeche.innerHTML = '<select id="reise" aria-label="Reise wählen" hidden></select><div id="kopf"></div><p class="meldung" id="meldung" role="status"></p><div id="inhalt"></div>';
+    flaeche.innerHTML = '<select id="reise" aria-label="Reise wählen" hidden></select><div id="kopf"></div><div id="unterlagen"></div><div id="schalter"></div><p class="meldung" id="meldung" role="status"></p><div id="inhalt"></div>';
 
     // ---------- Abgleich ----------
     const FEHLER = { besetzt: 'Das Dokument ist gerade beschäftigt. Ich versuche es gleich noch einmal.', unbekannt: 'Diese Packliste finde ich nicht mehr. Ich suche nach den anderen.', titel: 'Der Titel muss „Packliste“ enthalten.' };
@@ -92,7 +93,7 @@ export default {
     function wechsle(id) {
       const d = dokumente.find(x => x.id === id);
       s.schreib('_stand', { id, titel: d?.titel || '', url: '', absaetze: [] });
-      ansicht = 'liste'; liste = ''; s.schreib('_liste', ''); neu = null; listeNeu = false; modus = ''; planAuf = null; meldung = hinweis = ''; hole(id); spaeter(w, b => b.doc !== id); zeichne();
+      ansicht = 'liste'; liste = ''; s.schreib('_liste', ''); neu = null; listeNeu = false; modus = ''; planAuf = unterlage = null; meldung = hinweis = ''; hole(id); spaeter(w, b => b.doc !== id); zeichne();
     }
     async function hole(id) {
       if (laedt) { nochmal = true; return; }
@@ -122,6 +123,7 @@ export default {
           const fertig = senden.filter(b => r.ergebnisse?.[b.uuid]), weg = fertig.filter(b => r.ergebnisse[b.uuid] === 'weg'), woanders = fertig.find(b => r.ergebnisse[b.uuid].startsWith('auf:'));
           s.schreib('_warten', s.lies('_warten', []).filter(b => !fertig.some(f => f.uuid === b.uuid)));
           s.schreib('_stand', { id: r.id, titel: r.titel, url: r.url, absaetze: r.absaetze, um: Date.now() });
+          s.schreib('_zeile', r.zeile || 200); // ältere Skripte kürzen längere Zeilen
           merkeZeit(dokumente.find(d => d.id === r.id), deute(r.absaetze).kopf);
           // Ein Hinweis bleibt stehen, bis David etwas antippt. Der nächste Abgleich löscht ihn nicht.
           if (weg.length) hinweis = `${weg.map(b => `„${b.text || b.roh}“`).join(', ')} ${weg.length === 1 ? 'wurde' : 'wurden'} inzwischen im Dokument geändert oder gelöscht. Bitte schau noch einmal nach.`;
@@ -165,6 +167,42 @@ export default {
       const bedacht = s.lies('bedacht:' + z.doc.id, []), n = t.passt.filter(x => !bedacht.includes(x.text)).length;
       return !t.passt.length ? '' : `<details class="karte ruhig" data-auf="tipps"${auf.includes('tipps') ? ' open' : ''}><summary>${n ? `Daran wolltet ihr denken (${n})` : 'An alles von früher gedacht'}</summary><ul class="list">${t.passt.map(x => `<li class="${bedacht.includes(x.text) ? 'da' : ''}"><button type="button" class="ding" role="checkbox" aria-checked="${bedacht.includes(x.text)}" data-tipp="${w.esc(x.text)}"><span class="box"></span>${tippText(x)}</button></li>`).join('')}</ul>${tippRest(t.weitere).replace('<details', `<details${auf.includes('+') ? ' open' : ''}`)}</details>`;
     };
+    // ---------- Unterlagen ----------
+    const baldWeg = z => ['morgen', 'los'].includes(z.reise.phase) || (z.reise.phase === 'vorher' && z.reise.tage <= 3);
+    function zeichneUnterlagen(z) {
+      const l = z.unterlagen, drive = l.some(u => u.art === 'drive'), merken = drive && baldWeg(z) && !s.lies('offline:' + z.doc.id), fokus = flaeche.getRootNode().activeElement?.id;
+      if (z.g.listen[0]?.nr === -1 || (z.reise.phase === 'vorbei' && !l.length)) { $('#unterlagen').innerHTML = ''; return; }
+      const wo = u => u.art === 'drive' ? 'aus dem Drive' : u.art === 'link' ? new URL(u.url).hostname.replace(/^www\./, '') : '';
+      const zeile = u => `<li class="vor">${u.url ? `<a class="ding" href="${w.esc(u.url)}" target="_blank" rel="noopener noreferrer"><span><b>${w.esc(u.name)}</b><span class="sub">${w.esc(wo(u))}</span></span></a>` : `<div class="ding"><span>${w.esc(u.name)}</span></div>`}${u.nr === Infinity ? '' : `<button type="button" class="nein" data-unterlageweg="${u.nr}" aria-label="${w.esc(u.name)} entfernen">✕</button>`}</li>`;
+      $('#unterlagen').innerHTML = `${l.length ? `<section class="karte"><h2>Unterlagen</h2><ul class="list">${l.map(zeile).join('')}</ul>${merken ? '<p class="note">Ohne Internet öffnet sich ein Link nicht sicher. Mach die Dateien vorher in der Drive-App „offline verfügbar“ und öffne sie unterwegs dort.</p><button type="button" class="btn leise" data-a="offline">Ist gemacht</button>' : ''}</section>` : ''}
+        <button type="button" class="link" data-a="unterlage" aria-expanded="${!!unterlage}">${unterlage ? 'Schließen' : '＋ Unterlage'}</button>${unterlage ? unterlagenForm() : ''}`;
+      if (fokus) $('#unterlagen #' + fokus)?.focus({ preventScroll: true });
+    }
+    function unterlagenForm() {
+      const u = unterlage, gruppe = (titel, l, von) => l?.length ? `<h3>${titel}</h3><ul class="list">${l.map((d, i) => `<li><button type="button" class="ding" data-datei="${von},${i}"><span>${w.esc(d.titel)}<span class="sub">${artName(d)}, ${new Date(d.um).toLocaleDateString('de-DE')}</span></span></button></li>`).join('')}</ul>` : '';
+      return `<div class="karte"><form id="dateiForm" autocomplete="off"><label for="uSuche">Datei aus dem Drive</label><div class="zeile"><input id="uSuche" type="search" maxlength="60" value="${w.esc(u.suche)}"><button class="btn leise">Suchen</button></div></form>
+        ${u.stand ? `<p class="note" role="status">${w.esc(u.stand)}</p>` : ''}${gruppe('Passt zur Suche', u.passt, 'passt')}${gruppe('Zuletzt hinzugefügt', u.neu, 'neu')}
+        <form id="linkForm" autocomplete="off"><label for="uText">Link oder Notiz</label><input id="uText" maxlength="900" placeholder="z. B. Ticket ist in der Bahn-App" value="${w.esc(u.text)}"><label for="uName">Name (kann leer bleiben)</label><input id="uName" maxlength="80" value="${w.esc(u.name)}"><p class="note">Wer das Reisedokument sieht, sieht auch das hier. Bitte keine Passwörter.</p><div class="knoepfe"><button class="btn">Dazu</button></div></form></div>`;
+    }
+    async function sucheDateien() {
+      const u = unterlage, lauf = u.lauf = (u.lauf || 0) + 1;
+      u.stand = 'Ich suche im Drive …'; u.passt = u.neu = null; zeichneUnterlagen(lade(w));
+      let r = null, weg = false;
+      try { r = await w.skript({ art: 'dateien', worte: suchworte(u.suche) }); } catch { weg = true; }
+      if (w.ende.aborted || unterlage !== u || u.lauf !== lauf) return;
+      u.passt = r?.passt; u.neu = r?.neu;
+      u.stand = weg ? 'Das Drive ist gerade nicht erreichbar.' : !r?.passt ? 'Die Dateisuche braucht den neuen Stand des Google-Skripts. Bis dahin kannst du den Link der Datei oben einfügen (in Drive: Teilen, Link kopieren).' : r.passt.length ? '' : 'Dazu finde ich keine Datei. In Fotos kann die Suche nicht immer lesen.';
+      zeichneUnterlagen(lade(w));
+    }
+    function unterlageDazu(text) {
+      const z = lade(w);
+      if (!text) return false;
+      if (text.length > s.lies('_zeile', 200)) { w.melde('Dieser Link ist zu lang für das bisherige Google-Skript.'); return false; }
+      if (z.unterlagen.some(x => x.text === text)) { w.melde('Das steht schon bei den Unterlagen.'); return false; }
+      unterlage = null;
+      aendern(zeileIn(z.mappe, UNTERLAGEN, text), 'Zu den Unterlagen gelegt');
+      return true;
+    }
     // ---------- Planen ----------
     const frist = (d, heute) => tageBis(heute, d) < 0 ? `seit ${datum(d)} fällig` : `bis ${wannKurz(d, heute)}`;
     const felder = (p, v) => `<div class="paar"><div><label for="${v}Bis">Bis wann?</label><input id="${v}Bis" type="date" value="${p.bis}"></div><div><label for="${v}Wer">Wer?</label><select id="${v}Wer"><option value="">offen</option>${lade(w).plan.namen.map(n => `<option${p.wer === n ? ' selected' : ''}>${w.esc(n)}</option>`).join('')}</select></div></div>`;
@@ -185,11 +223,12 @@ export default {
         ${fehlt.length ? `<details class="karte" data-auf="üblich"${auf.includes('üblich') || !steht.length ? ' open' : ''}><summary>Steht sonst oft an (${fehlt.length})</summary><ul class="list">${fehlt.map(v => `<li class="vor"><button type="button" class="ding" data-plan="${w.esc(v)}"><span class="plus">+</span><span>${w.esc(v)}</span></button><button type="button" class="nein" data-planweg="${w.esc(v)}" aria-label="${w.esc(v)} ist nicht nötig">✕</button></li>`).join('')}</ul></details>` : ''}`}`;
       if (fokus) $('#' + fokus)?.focus({ preventScroll: true });
     }
-    /** Neue Zeile in „Planung“. Gab es sie wortgleich schon durchgestrichen, wird sie wieder geöffnet. */
-    function planZeile(p) {
-      const l = lade(w).plan.liste, text = alsZeile(p), alt = l?.dinge.find(d => d.da && d.text === text && d.nr !== Infinity);
+    const planZeile = p => zeileIn(lade(w).plan.liste, PLANUNG, alsZeile(p));
+    /** Neue Zeile in einer Liste, die es vielleicht noch nicht gibt. Stand sie wortgleich schon durchgestrichen da, wird sie wieder geöffnet. */
+    function zeileIn(l, name, text) {
+      const alt = l?.dinge.find(d => d.da && d.text === text && d.nr !== Infinity);
       if (alt) return [{ art: 'haken', liste: l.name, roh: alt.roh, nr: alt.nr, an: false, einzig: false }];
-      return [...l ? [] : [neueListe(PLANUNG)], { art: 'neu', liste: l?.name || PLANUNG, titel: l?.roh || PLANUNG + ':', nr: l?.nr || 0, text }];
+      return [...l ? [] : [neueListe(name)], { art: 'neu', liste: l?.name || name, titel: l?.roh || name + ':', nr: l?.nr || 0, text }];
     }
     function planDazu(p) {
       const { offen: o } = lade(w).plan;
@@ -267,6 +306,8 @@ export default {
       const z = lade(w);
       $('#meldung').textContent = meldung || hinweis; $('#meldung').hidden = !(meldung || hinweis);
       zeichneWahl();
+      $('#schalter').innerHTML = '';
+      if (ansicht === 'naechste' || !z.doc) $('#unterlagen').innerHTML = '';
       if (ansicht === 'naechste') { $('#kopf').innerHTML = ''; return zeichneNaechste(z); }
       if (!z.doc) {
         $('#kopf').innerHTML = '';
@@ -281,9 +322,10 @@ export default {
         ${z.was ? `<div class="was">${w.esc(z.was)}</div>` : ''}
         <svg class="balken" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4" class="leer"/><rect width="${alle.length ? da / alle.length * 100 : 0}" height="4" class="voll"/></svg>
         <div class="sub">${da} von ${alle.length} ${plant ? 'erledigt' : 'eingepackt'}${z.warten.length ? ' · wird übertragen …' : ''}</div></div>
-        <div class="schalter" role="group" aria-label="Planen oder packen"><button type="button" data-modus="planen" aria-pressed="${plant}">Planen${z.plan.offen.length ? ` <b>${z.plan.offen.length}</b>` : ''}</button><button type="button" data-modus="packen" aria-pressed="${!plant}">Packen</button></div>
         ${plant ? '' : wege.map(x => `<p class="karte ruhig">Im Kalender steht ${wannKurz(x.tag, z.heute)} „${w.esc(x.titel)}“. Nimm dort alles von der Liste „${w.esc(x.liste)}“ mit.</p>`).join('')}
         ${z.g.kaestchen ? '<p class="note">Im Dokument stehen Googles Kästchen. Ob dort ein Haken sitzt, verrät Google Skripten nicht. Streicht Erledigtes lieber durch, das sehen beide Seiten.</p>' : ''}`;
+      if (z.doc.absaetze?.length) zeichneUnterlagen(z); else $('#unterlagen').innerHTML = '';
+      if (ansicht !== 'zeit') $('#schalter').innerHTML = `<div class="schalter" role="group" aria-label="Planen oder packen"><button type="button" data-modus="planen" aria-pressed="${plant}">Planen${z.plan.offen.length ? ` <b>${z.plan.offen.length}</b>` : ''}</button><button type="button" data-modus="packen" aria-pressed="${!plant}">Packen</button></div>`;
       if (RAHMEN[ansicht]) $('#inhalt').innerHTML = RAHMEN[ansicht](z);
       else if (laedt && !z.doc.absaetze?.length) $('#inhalt').innerHTML = '<p class="note">Die Packliste wird geladen …</p>';
       else {
@@ -305,6 +347,8 @@ export default {
         s.schreib(k, [...z.ohne, name]); liste = ''; s.schreib('_liste', ''); zeichne();
         w.melde(`„${name}“ ist für diese Reise weg.${n ? ' Im Dokument bleibt die Liste stehen.' : ''}`, () => { s.schreib(k, s.lies(k, []).filter(x => x !== name)); if (!w.ende.aborted) zeichne(); });
       },
+      unterlage() { unterlage = unterlage ? null : { text: '', name: '', suche: ziel(lade(w).doc.titel).replace(/\(.*\)/, '').trim(), stand: '' }; zeichneUnterlagen(lade(w)); if (unterlage) sucheDateien(); },
+      offline() { const z = lade(w); s.schreib('offline:' + z.doc.id, true); zeichneUnterlagen(z); },
       async teilen() {
         const z = lade(w), text = alsText(z.doc.titel, modus === 'planen' ? z.plan.liste ? [{ ...z.plan.liste, dinge: [...z.plan.offen, ...z.plan.fertig] }] : [] : z.listen);
         try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); w.melde('Liste kopiert'); } } catch (e) { if (e.name !== 'AbortError') w.melde('Teilen hat nicht geklappt.'); }
@@ -317,6 +361,8 @@ export default {
       if (d.liste !== undefined) { liste = d.liste; frisch.clear(); s.schreib('_liste', liste); return zeichne(); }
       if (d.tuer) { const k = 'tuer:' + lade(w).doc.id, t = s.lies(k, []); s.schreib(k, t.includes(d.tuer) ? t.filter(x => x !== d.tuer) : [...t, d.tuer]); return zeichne(); }
       if (d.tipp) { const k = 'bedacht:' + lade(w).doc.id, t = s.lies(k, []); s.schreib(k, t.includes(d.tipp) ? t.filter(x => x !== d.tipp) : [...t, d.tipp]); return zeichne(); }
+      if (d.datei) { const [von, i] = d.datei.split(','); return void unterlageDazu(alsUnterlage(ausDatei(unterlage[von][+i]))); }
+      if (d.unterlageweg) { const z = lade(w), u = z.unterlagen.find(x => x.nr === +d.unterlageweg); if (u) aendern({ art: 'haken', liste: z.mappe.name, roh: u.roh, nr: u.nr, an: true, einzig: false }, `„${u.name}“ entfernt`); return; }
       if (d.modus) { modus = d.modus; planAuf = null; return zeichne(); }
       if (d.punkt) { const p = lade(w).plan.offen.find(x => x.was === d.punkt); planAuf = planAuf?.was === d.punkt ? null : p && { was: p.was, bis: p.bis, wer: p.wer }; return zeichne(); }
       if (d.plan) return void planDazu({ was: d.plan, bis: '', wer: '' });
@@ -342,6 +388,7 @@ export default {
       const z = lade(w), k = 'ohne:' + z.doc.id, gleich = n => n.toLowerCase() === name.toLowerCase();
       if (z.ohne.some(gleich)) s.schreib(k, z.ohne.filter(n => !gleich(n)));
       const da = lade(w).listen.find(l => gleich(l.name));
+      if (istUnterlagen(name)) { listeNeu = false; zeichne(); return unterlage || AKTION.unterlage(); }
       if (istPlanung(name)) { listeNeu = false; modus = 'planen'; return zeichne(); }
       listeNeu = false; liste = da?.name || name; s.schreib('_liste', liste);
       if (da) return zeichne();
@@ -375,6 +422,7 @@ export default {
       else if (t.dataset.extra) { neu.extras = t.checked ? [...neu.extras, t.dataset.extra] : neu.extras.filter(x => x !== t.dataset.extra); zeichneAuswahl(); }
     });
     flaeche.addEventListener('input', e => {
+      if (unterlage && ['uText', 'uName', 'uSuche'].includes(e.target.id)) { unterlage[e.target.id.slice(1).toLowerCase()] = e.target.value; return; }
       const [, v, feld] = /^([np])(Was|Bis|Wer)$/.exec(e.target.id) || [];
       if (feld) { (v === 'n' ? planNeu : planAuf)[feld.toLowerCase()] = e.target.value; return; }
       if (!neu || !['ort', 'von', 'bis', 'was'].includes(e.target.id)) return;
@@ -386,6 +434,8 @@ export default {
     });
     flaeche.addEventListener('submit', async e => {
       e.preventDefault();
+      if (e.target.id === 'linkForm') return void unterlageDazu(alsUnterlage(unterlage));
+      if (e.target.id === 'dateiForm') return sucheDateien();
       if (e.target.id === 'punktForm') return planSichern();
       if (e.target.id === 'planForm') {
         const p = { ...planNeu, was: planNeu.was.replace(/\s+/g, ' ').trim().replace(/:+$/, '') };
@@ -438,7 +488,7 @@ export default {
       const z = lade(w), zeigen = z.doc && ['vorher', 'morgen', 'los', 'dort'].includes(z.reise.phase) && z.reise.tage <= 14;
       const n = z.listen.reduce((s, l) => s + offen(l).length, 0), weg = zeigen && z.reise.phase !== 'dort' ? amWeg(z.listen, w.daten().termine, z.heute)[0] : null;
       flaeche.innerHTML = !zeigen ? ''
-        : `<b>${w.esc(ziel(z.doc.titel))}</b> · ${z.reise.text}<div class="sub">${z.reise.phase === 'dort' ? 'Gute Zeit!' : weg ? `${wannKurz(weg.tag, z.heute)} mitnehmen: Liste „${w.esc(weg.liste)}“` : (n ? `Noch ${n} ${n === 1 ? 'Ding' : 'Dinge'} einzupacken` : 'Alles eingepackt') + (z.plan.offen.length ? ` · ${z.plan.offen.length} zu erledigen` : '')}</div>`;
+        : `<b>${w.esc(ziel(z.doc.titel))}</b> · ${z.reise.text}<div class="sub">${z.reise.phase === 'dort' ? 'Gute Zeit!' : weg ? `${wannKurz(weg.tag, z.heute)} mitnehmen: Liste „${w.esc(weg.liste)}“` : (n ? `Noch ${n} ${n === 1 ? 'Ding' : 'Dinge'} einzupacken` : 'Alles eingepackt') + (z.plan.offen.length ? ` · ${z.plan.offen.length} zu erledigen` : '') + (z.unterlagen.some(u => u.art === 'drive') && z.reise.tage <= 3 && !w.speicher.lies('offline:' + z.doc.id) ? ' · Unterlagen offline speichern' : '')}</div>`;
     };
     w.beiAenderung(zeichne);
     zeichne(); spaeter(w); // Rest von einem früheren Mal, falls die App zu früh beendet wurde
@@ -455,6 +505,7 @@ function beispielSkript() {
   return a => {
     if (a.art === 'dokumente') return { dokumente: Object.values(docs).map((d, i) => ({ id: d.id, titel: d.titel, geaendert: Date.now() - i * 864e5 })) };
     if (a.art === 'anlegen') { docs.neu = { id: 'neu', titel: a.titel, absaetze: a.absaetze.map(t => A(t)) }; return { id: 'neu', titel: a.titel, url: 'https://docs.google.com/' }; }
+    if (a.art === 'dateien') return { passt: a.worte.includes('Muster') ? [{ id: 'f', titel: 'Busticket Muster.pdf', art: 'application/pdf', url: 'https://drive.google.com/file/d/f/view?usp=drivesdk', um: 1.7e12 }] : [], neu: [{ id: 'g', titel: 'Foto.jpg', art: 'image/jpeg', url: 'https://drive.google.com/file/d/g/view', um: 1.7e12 }] };
     const d = docs[a.id], ergebnisse = {};
     for (const b of a.befehle || []) {
       const kopf = d.absaetze.findIndex(x => x.text === b.titel), z = d.absaetze.find(x => x.text.trim() === b.roh);

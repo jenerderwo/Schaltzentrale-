@@ -162,3 +162,14 @@ test('weitere Liste hinter der letzten, das erste Ding landet gleich darauf; auc
     assert.deepEqual(r.absaetze.map(a => a.durch), [false, true, false, false]);
   }
 });
+test('Dateien für Unterlagen: passende und neue getrennt, nichts doppelt, keine Packlisten, Anführungszeichen harmlos', () => {
+  const abfragen = [], d = { a: { titel: 'Ticket.pdf', inhalt: 'nach Seeland', mime: 'application/pdf', um: 5 }, b: { titel: 'Foto.jpg', mime: 'image/jpeg', um: 9 }, c: { titel: 'Seeland.json', mime: 'application/json' }, p: { titel: 'Packliste Seeland' }, e: { titel: 'Alt.pdf', mime: 'application/pdf', um: 1 } };
+  const r = lade(d, {}, { abfragen }).ruf({ art: 'dateien', worte: ['See"land\\', 'Seeland'] });
+  assert.deepEqual([r.passt, r.neu].map(l => l.map(x => x.titel)), [['Ticket.pdf'], ['Foto.jpg', 'Alt.pdf']]);
+  assert.ok(abfragen[0].startsWith('(fullText contains "Seeland" or fullText contains "Seeland") and trashed = false'));
+  assert.deepEqual(lade(d).ruf({ art: 'dateien' }).passt, []);
+});
+test('lange Links kommen ungekürzt an', () => {
+  const d = packliste(), zeile = 'Hotel: https://a.de/' + 'x'.repeat(400);
+  assert.ok(lade(d).ruf({ art: 'lesen', id: 'p', befehle: [{ uuid: 'l', art: 'neu', titel: 'Mia:', nr: 0, text: zeile }] }).absaetze.some(a => a.text === zeile));
+});
