@@ -33,3 +33,8 @@ details[open]>summary::before{transform:rotate(90deg);transform-origin:5px 55%}
 .was{overflow-wrap:anywhere}
 .zeile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .mit{display:flex;flex-wrap:wrap;gap:4px 24px}
+.schalter{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--hair);border-radius:12px;overflow:hidden;margin:10px 0}
+.schalter button{min-height:46px;border:0;background:var(--wash);font-weight:600;color:var(--soft)}
+.schalter [aria-pressed=true]{background:var(--clay);color:var(--bg)}
+.vor .ding{flex:1}
+.sub.spaetDran{color:var(--clay);font-weight:600}

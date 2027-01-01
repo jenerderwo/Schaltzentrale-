@@ -30,7 +30,7 @@ export const standardReise = r => [...r.anstehend, ...r.ohne, ...r.vorbei][0]?.i
 
 /**
  * Vorlagen aus dem Dokument mit den Erkenntnissen: unter der Überschrift „Listen …“ je Überschrift ein Block mit „Name:“-Listen.
- * → [{ name, art: 'immer' | 'laenge' | 'extra', von, bis, plus: baut auf der kürzeren Länge auf, allein: gilt ohne „Immer“, listen: [{ name, dinge: [Text] }] }]
+ * → [{ name, art: 'immer' | 'planung' | 'laenge' | 'extra', von, bis, plus: baut auf der kürzeren Länge auf, allein: gilt ohne „Immer“, listen: [{ name, dinge: [Text] }] }]
  */
 export function deuteVorlagen(absaetze = []) {
   const bloecke = [];
@@ -43,7 +43,7 @@ export function deuteVorlagen(absaetze = []) {
       if (/^immer$/i.test(s)) an = true;
       if (!an) continue;
       const m = /(\d+)\s*(?:bis|-|–)\s*(\d+)\s*(?:nächte|tage)/i.exec(s), ab = /ab\s+(\d+)\s*(?:nächten|tagen)/i.exec(s), tag = /tagesausfl|ohne übernachtung/i.test(s);
-      bloecke.push({ name: s, art: /^immer$/i.test(s) ? 'immer' : m || ab || tag ? 'laenge' : 'extra', allein: tag, von: +(m?.[1] || ab?.[1] || 0), bis: tag ? 0 : m ? +m[2] : Infinity, plus: false, listen: [] });
+      bloecke.push({ name: s, art: /^immer$/i.test(s) ? 'immer' : /^planung/i.test(s) ? 'planung' : m || ab || tag ? 'laenge' : 'extra', allein: tag, von: +(m?.[1] || ab?.[1] || 0), bis: tag ? 0 : m ? +m[2] : Infinity, plus: false, listen: [] });
       liste = null;
       continue;
     }
@@ -59,7 +59,7 @@ export function deuteVorlagen(absaetze = []) {
 export const standardListen = bloecke => [...new Set(bloecke.filter(b => b.art === 'immer').flatMap(b => b.listen.map(l => l.name)))].filter(n => !/^gemeinsam$/i.test(n));
 /** Fehlende davon leer voranstellen (fehlt: true, steht noch nicht im Dokument). Ein Dokument ganz ohne „Name:“ bleibt, wie es ist. */
 export function ergaenzeListen(listen, namen) {
-  if (listen[0]?.nr === -1) return listen;
+  if (listen[0]?.nr === -1) return listen; // Nummer -1: gedachte Liste
   return [...namen.filter(n => !listen.some(l => l.name.toLowerCase() === n.toLowerCase())).map(n => ({ name: n, roh: n + ':', nr: 0, dinge: [], fehlt: true })), ...listen];
 }
 export const listenName = s => kurz(String(s || '').replace(/:/g, ' ')).slice(0, 39).trim();
