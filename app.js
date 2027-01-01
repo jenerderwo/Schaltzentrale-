@@ -434,8 +434,8 @@ if (dienst.radioAn()) {
 }
 
 // ---------- Labor (Experimente, alle anfangs aus) ----------
-import('./labor/labor.js').then(l => {
-  labor = l.starteLabor({
+import('./labor/labor.js').then(async l => {
+  labor = await l.starteLabor({
     daten() {
       const s = abgleich.sicht(), radio = dienst.radioStand();
       return {

@@ -7,11 +7,26 @@ import { bewertungText, nutzungText } from './nutzung.js';
 import { beiSpeichern, esc, flaeche, speicherFuer, werkzeugFuer } from './werkzeug.js';
 
 const eigener = speicherFuer('labor'); // Nutzung und Notizen, gleicht sich zwischen den Geräten ab wie alles andere
-const AN = 'labor-an', DIREKT = 'labor-direkt', WACHE = 'labor-wache', STARTFRIST = 2500;
+const AN = 'labor-an', VON_ANFANG = 'labor-von-anfang', WACHE = 'labor-wache', STARTFRIST = 2500;
 const $ = id => document.getElementById(id);
 
+// Die App kann in mehreren Fenstern offen sein, alle teilen sich den Speicher. Jedes hält eine Sperre, solange es lebt.
+const FENSTER = crypto.randomUUID();
+navigator.locks?.request('labor-' + FENSTER, () => new Promise(() => {}));
+/** Ist ein Experiment beim letzten Start hängen geblieben? Ein anderes Fenster, das gerade startet, zählt nicht. */
+async function haenger() {
+  const davor = sessionStorage.getItem('labor-fenster'), wache = lies(WACHE);
+  sessionStorage.setItem('labor-fenster', FENSTER);
+  if (!wache?.fenster) return '';
+  const lebt = wache.fenster !== davor && (!navigator.locks || (await navigator.locks.query()).held.some(l => l.name === 'labor-' + wache.fenster));
+  if (lebt) return '';
+  localStorage.removeItem(WACHE);
+  return wache.id;
+}
+
 /** app: siehe werkzeug.js; zusätzlich beiWechsel() nach dem Öffnen und Schließen */
-export function starteLabor(app) {
+export async function starteLabor(app) {
+  const haengt = await haenger();
   const an = new Set((lies(AN) || []).filter(id => EXPERIMENTE.some(x => x.id === id)));
   const fehler = {};                 // id → letzter Fehlertext in dieser Sitzung
   const laufend = new Map();         // Ort ('seite', 'karte:<id>' oder 'reiter:<id>') → { id, z, aufraeumen }
@@ -19,16 +34,14 @@ export function starteLabor(app) {
   const zu = id => EXPERIMENTE.find(x => x.id === id);
 
   // Manches ist auf jedem Gerät einmal von selbst an. Danach gilt Davids Schalter.
-  const bekannt = lies(DIREKT) || [], neu = EXPERIMENTE.filter(x => x.vonAnfang && !bekannt.includes(x.id));
-  if (neu.length) { neu.forEach(x => an.add(x.id)); sichern(); schreib(DIREKT, [...bekannt, ...neu.map(x => x.id)]); }
+  const bekannt = lies(VON_ANFANG) || [], neu = EXPERIMENTE.filter(x => x.vonAnfang && !bekannt.includes(x.id));
+  if (neu.length) { neu.forEach(x => an.add(x.id)); sichern(); schreib(VON_ANFANG, [...bekannt, ...neu.map(x => x.id)]); }
 
   // Hat sich ein Experiment beim letzten Start aufgehängt, steht die Wache noch da: abschalten.
-  const haengt = lies(WACHE);
-  localStorage.removeItem(WACHE);
   if (haengt && an.delete(haengt)) { sichern(); app.melde(`Das Experiment „${zu(haengt).name}“ hat sich beim letzten Mal aufgehängt und ist jetzt aus.`); }
   let wache;
   function bewachen(id) {
-    schreib(WACHE, id);
+    schreib(WACHE, { id, fenster: FENSTER });
     clearTimeout(wache);
     wache = setTimeout(() => localStorage.removeItem(WACHE), STARTFRIST);
   }
@@ -138,7 +151,7 @@ export function starteLabor(app) {
     const platz = $('direkt-' + bereich), da = teil.filter(x => an.has(x.id));
     for (const x of teil) if (!an.has(x.id)) { beende('reiter:' + x.id); platz.querySelector(`[data-teil="${x.id}"]`)?.remove(); }
     const x = da.find(x => x.id === gewaehlt[bereich]) || da[0], leiste = $('leiste-' + bereich);
-    leiste.hidden = da.length < 2;
+    leiste.hidden = !da.length;
     leiste.innerHTML = da.map(y => `<button type="button" data-unter="${y.id}" aria-current="${y === x}">${esc(y.direkt)}</button>`).join('');
     for (const k of platz.children) k.hidden = k.dataset.teil !== x?.id;
     if (!x || app.reiter() !== bereich) return;
