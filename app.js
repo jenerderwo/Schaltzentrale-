@@ -365,7 +365,7 @@ $('addForm').addEventListener('submit', e => {
 });
 
 // ---------- Kacheln, Status ----------
-const kacheln = gruppen => (gruppen || []).map(g => `<h2>${esc(g.gruppe)}</h2><div class="tiles">${g.kacheln.filter(k => k.url.startsWith('https://')).map(k => `<a class="tile" href="${esc(k.url)}" target="_blank" rel="noopener"><b>${esc(k.name)}</b><span>${esc(k.info)}</span></a>`).join('')}</div>`).join('');
+const kacheln = gruppen => (gruppen || []).map(g => `<section><h2>${esc(g.gruppe)}</h2><div class="tiles">${g.kacheln.filter(k => k.url.startsWith('https://')).map(k => `<a class="tile" href="${esc(k.url)}" target="_blank" rel="noopener"><b>${esc(k.name)}</b><span>${esc(k.info)}</span></a>`).join('')}</div></section>`).join('');
 function zeichneStatus() {
   const s = abgleich.stand, verbunden = !!dienst.verbindung(), fehler = FEHLER[abgleich.fehler()];
   const text = !verbunden ? '<p class="empty">Noch nicht verbunden. <button class="btn" type="button" data-verbinden>Verbinden</button></p>'

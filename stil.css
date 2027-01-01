@@ -191,3 +191,5 @@ button.tile{font:inherit;color:inherit;text-align:left;cursor:pointer}
 input[type=checkbox]{accent-color:var(--clay)}
 .what,.sub,.empty,.hinweise span,.tile b,.tile span{overflow-wrap:anywhere}
 #direkt-urlaub:not(:empty){margin-top:18px}
+/* Übersicht am PC: ganze Breite, Gruppen nebeneinander */
+@media(min-width:900px){#uebersicht .in{max-width:none}#gruppen,#uebersicht .fuss{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 36px}#uebersicht .fuss>*{max-width:560px}#labor-uebersicht .tiles{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
