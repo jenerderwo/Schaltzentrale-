@@ -39,7 +39,7 @@ export function speicherFuer(id) {
  * app: { daten(), aendern(befehle, text), melde(text, zurueck), skript(name, anfrage), schliessen() } kommt aus app.js,
  * in der Vorschau aus labor/vorschau.js mit Beispieldaten.
  */
-export function werkzeugFuer(id, app, start = {}) {
+export function werkzeugFuer(id, app, start = {}, sichtbar = () => true) {
   const ende = new AbortController(), zuhoerer = new Set();
   // Gerade erst angelegt: Todoist kennt sie noch nicht und würde die Änderung ablehnen.
   const gespeichert = a => { const gut = !!a?.id && !a.wartet && !String(a.id).startsWith('neu:'); if (!gut) w.melde('Die Aufgabe wird noch gespeichert. Versuch es gleich noch einmal.'); return gut; };
@@ -51,6 +51,8 @@ export function werkzeugFuer(id, app, start = {}) {
     beiAenderung: tun => { zuhoerer.add(tun); },
     melde: (text, zurueck) => app.melde(String(text).slice(0, 200), zurueck),
     schliessen: () => app.schliessen(),
+    /** Hat David die Seite gerade vor sich? Ein Experiment in einem Reiter läuft weiter, wenn er wegwischt. */
+    sichtbar: () => !document.hidden && sichtbar(),
     istAn: andere => app.istAn(andere),
     oeffnen: andere => app.oeffnen(id, andere),
     aufgabe: {

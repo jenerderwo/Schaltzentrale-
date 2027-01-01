@@ -38,11 +38,12 @@ const track = $('track');
 $('radio').hidden = !dienst.radioAn();
 const panes = [...document.querySelectorAll('.pane:not([hidden])')];
 $('tabs').innerHTML = panes.map(p => `<button type="button" data-id="${p.id}" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[p.id]}</svg>${esc(p.dataset.name)}</button>`).join('');
-let aktiv = -1;
+let aktiv = -1, labor = null; // labor: kommt weiter unten dazu
 function markiere(i) {
   if (i === aktiv) return;
   aktiv = i;
   for (const b of $('tabs').children) b.setAttribute('aria-current', b.dataset.id === panes[i].id);
+  labor?.reiter(panes[i].id);
 }
 function zeige(id, sanft) {
   const i = panes.findIndex(p => p.id === id);
@@ -55,7 +56,7 @@ let scrollT;
 track.addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => markiere(Math.round(track.scrollLeft / track.clientWidth)), 60); }, { passive: true });
 addEventListener('resize', () => { track.scrollLeft = aktiv * track.clientWidth; });
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input, dialog, .voll')) return;
+  if (e.composedPath()[0].closest?.('input, textarea, select') || e.target.closest('dialog, .voll')) return; // composedPath: sieht auch Felder in der abgeschirmten Fläche eines Experiments
   const n = aktiv + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
   if (n !== aktiv && panes[n]) zeige(panes[n].id, true);
 });
@@ -377,7 +378,6 @@ function zeichneStatus() {
   $('heuteSeite').hidden = !s.heuteSeite?.startsWith('https://');
   if (!$('heuteSeite').hidden) $('heuteLink').href = s.heuteSeite;
 }
-let labor = null;
 /** Unerwartete Daten dürfen einen Teil leer lassen, aber nie die App anhalten: Der nächste Abgleich heilt sie wieder. */
 function zeichne() {
   for (const tun of [zeichneTag, zeichneAufgaben, zeichneStatus, () => labor?.geaendert()]) try { tun(); } catch (e) { console.error(e); }
@@ -445,6 +445,7 @@ import('./labor/labor.js').then(l => {
     },
     aendern(befehle, text) { if (dienst.verbindung()) aendern(befehle, text); else toast('Die App ist noch nicht verbunden.'); },
     eingeben(text) { zeige('aufgaben'); addIn.value = text; addIn.dispatchEvent(new Event('input', { bubbles: true })); addIn.focus({ preventScroll: true }); },
+    zeigeReiter: id => zeige(id, false), reiter: () => panes[aktiv]?.id,
     melde: toast, skript: dienst.laborFrage, skriptNeu: () => abgleich.stand.fassung >= 2
   });
 }).catch(e => console.error(e));

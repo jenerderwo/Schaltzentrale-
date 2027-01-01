@@ -7,16 +7,20 @@ import { bewertungText, nutzungText } from './nutzung.js';
 import { beiSpeichern, esc, flaeche, speicherFuer, werkzeugFuer } from './werkzeug.js';
 
 const eigener = speicherFuer('labor'); // Nutzung und Notizen, gleicht sich zwischen den Geräten ab wie alles andere
-const AN = 'labor-an', WACHE = 'labor-wache', STARTFRIST = 2500;
+const AN = 'labor-an', DIREKT = 'labor-direkt', WACHE = 'labor-wache', STARTFRIST = 2500;
 const $ = id => document.getElementById(id);
 
 /** app: siehe werkzeug.js; zusätzlich beiWechsel() nach dem Öffnen und Schließen */
 export function starteLabor(app) {
   const an = new Set((lies(AN) || []).filter(id => EXPERIMENTE.some(x => x.id === id)));
   const fehler = {};                 // id → letzter Fehlertext in dieser Sitzung
-  const laufend = new Map();         // Ort ('seite' oder 'karte:<id>') → { id, z, aufraeumen }
+  const laufend = new Map();         // Ort ('seite', 'karte:<id>' oder 'reiter:<bereich>') → { id, z, aufraeumen }
   const sichern = () => schreib(AN, [...an]);
   const zu = id => EXPERIMENTE.find(x => x.id === id);
+
+  // Was fest in einem Reiter steht, ist auf jedem Gerät einmal von selbst an. Danach gilt Davids Schalter.
+  const bekannt = lies(DIREKT) || [], neu = EXPERIMENTE.filter(x => x.direkt && !bekannt.includes(x.id));
+  if (neu.length) { neu.forEach(x => an.add(x.id)); sichern(); schreib(DIREKT, [...bekannt, ...neu.map(x => x.id)]); }
 
   // Hat sich ein Experiment beim letzten Start aufgehängt, steht die Wache noch da: abschalten.
   const haengt = lies(WACHE);
@@ -41,11 +45,10 @@ export function starteLabor(app) {
   addEventListener('error', auswaerts);
   addEventListener('unhandledrejection', auswaerts);
 
-  async function starte(id, teil, huelle, start) {
-    const ort = teil === 'seite' ? 'seite' : 'karte:' + id;
+  async function starte(id, teil, huelle, { start, ort = teil === 'seite' ? 'seite' : 'karte:' + id, sichtbar } = {}) {
     beende(ort);
     bewachen(id);
-    const z = werkzeugFuer(id, app, start), eintrag = { id, z };
+    const z = werkzeugFuer(id, app, start, sichtbar), eintrag = { id, z };
     laufend.set(ort, eintrag);
     try {
       const { default: modul } = await import(`./${id}/modul.js`);
@@ -59,6 +62,7 @@ export function starteLabor(app) {
     } catch (e) {
       if (laufend.get(ort) !== eintrag) return false;
       merkeFehler(id, e);
+      if (ort.startsWith('reiter:')) beende(ort); // beim nächsten Betreten noch einmal versuchen
       if (teil === 'seite') huelle.shadowRoot?.replaceChildren(Object.assign(document.createElement('p'), { textContent: navigator.onLine ? 'Dieses Experiment ist abgestürzt. Der Rest der App läuft weiter. Schalte es im Labor aus, wenn es wieder passiert.' : 'Dieses Experiment braucht beim ersten Mal Netz.' }));
       return teil === 'seite';
     }
@@ -107,22 +111,51 @@ export function starteLabor(app) {
   addEventListener('popstate', zurueck);
   $('laborZurueck').onclick = () => app.schliessen();
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !document.querySelector('dialog[open]')) app.schliessen(); });
-  function oeffne(id, start) {
-    zeigeVoll(id);
+  function zaehle(id) {
     const n = eigener.lies(`nutzung-${id}`, { mal: 0 });
     eigener.schreib(`nutzung-${id}`, { mal: n.mal + 1, zuletzt: tagPlus(0) });
+  }
+  function oeffne(id, start) {
+    if (zu(id).direkt) { // nie zweimal zugleich: immer der Reiter, kein Vollbild
+      if (offen) { zurueckZu.length = 0; app.schliessen(); }
+      app.zeigeReiter(zu(id).bereich);
+      return reiterWechsel(app.reiter()); // beim Start über die Adresse kennt die App das Labor noch nicht
+    }
+    zeigeVoll(id);
+    zaehle(id);
     const huelle = document.createElement('div');
     $('laborSeite').replaceChildren(huelle);
-    starte(id, 'seite', huelle, start);
+    starte(id, 'seite', huelle, { start });
+  }
+
+  // ---------- Fest in einem Reiter ----------
+  /** Startet beim ersten Betreten des Reiters und läuft dann weiter, damit beim Zurückwischen alles noch so dasteht. */
+  function imReiter(bereich) {
+    const x = EXPERIMENTE.find(x => x.direkt && x.bereich === bereich), ort = 'reiter:' + bereich;
+    if (!x) return;
+    if (!an.has(x.id)) { beende(ort); return $('direkt-' + bereich).replaceChildren(); }
+    if (app.reiter() !== bereich) return;
+    if (laufend.has(ort)) return laufend.get(ort).z.geaendert();
+    const huelle = document.createElement('div');
+    $('direkt-' + bereich).replaceChildren(huelle);
+    zaehle(x.id);
+    starte(x.id, 'seite', huelle, { ort, sichtbar: () => !offen && app.reiter() === bereich });
+  }
+  let vorher = app.reiter();
+  function reiterWechsel(id) {
+    if (vorher !== id && laufend.has('reiter:' + vorher)) auffrischen(); // Karte auf „Heute“ zeigt gleich den neuen Stand
+    vorher = id;
+    imReiter(id);
   }
 
   // ---------- Darstellung ----------
   const kachel = x => `<button type="button" class="tile" data-labor="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.kurz)}</span></button>`;
   function zeichneKacheln() {
     for (const bereich of ['uebersicht', 'werkstatt', 'urlaub']) {
-      const teil = EXPERIMENTE.filter(x => an.has(x.id) && x.bereich === bereich);
+      const teil = EXPERIMENTE.filter(x => an.has(x.id) && x.bereich === bereich && !x.direkt);
       $('labor-' + bereich).innerHTML = teil.length ? `<h2>Aus dem Labor</h2><div class="tiles">${teil.map(kachel).join('')}</div>` : '';
     }
+    $('leer-urlaub').hidden = EXPERIMENTE.some(x => x.bereich === 'urlaub' && an.has(x.id));
     $('laborKnopf').textContent = `Labor öffnen (${an.size} von ${EXPERIMENTE.length} an)`;
     $('laborBlock').hidden = !EXPERIMENTE.length;
   }
@@ -173,7 +206,7 @@ export function starteLabor(app) {
     if (!id) return;
     if (e.target.checked) an.add(id); else an.delete(id);
     delete fehler[id];
-    sichern(); zeichneListe(); zeichneKacheln(); zeichneKarten();
+    sichern(); zeichneListe(); zeichneKacheln(); zeichneKarten(); imReiter(zu(id).bereich);
     $('laborListe').querySelector(`[data-schalter="${id}"]`).focus({ preventScroll: true });
   });
 
@@ -194,9 +227,11 @@ export function starteLabor(app) {
   beiSpeichern(geraete.bald);
   const holen = () => { if (an.size && !document.hidden) geraete.jetzt(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) geraete.sofortSenden(); else holen(); });
-  zeichneKacheln(); zeichneKarten(); ausAdresse(); holen();
+  zeichneKacheln(); zeichneKarten(); imReiter(vorher); ausAdresse(); holen();
   return {
     geaendert: auffrischen,
-    offen: () => !!offen
+    reiter: reiterWechsel,
+    /** Vollbild offen, oder David schreibt gerade in ein Feld im Reiter */
+    offen: () => !!offen || !!document.activeElement?.closest('[id^="direkt-"]')
   };
 }

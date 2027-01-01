@@ -44,7 +44,7 @@ export default {
 
   seite(flaeche, w) {
     const s = w.speicher, $ = q => flaeche.querySelector(q);
-    let dokumente = s.lies('_dokumente', []), liste = s.lies('_liste', ''), ansicht = 'liste', meldung = '', hinweis = '', laedt = false, nochmal = false, erreicht = true, auswahl = null, uhr;
+    let dokumente = s.lies('_dokumente', []), liste = s.lies('_liste', ''), ansicht = 'liste', meldung = '', hinweis = '', laedt = false, nochmal = false, erreicht = true, auswahl = null, uhr, zuletzt = 0;
     const versucht = new Set(); // schon gesendet, aber ohne Ergebnis: nicht pausenlos wiederholen
     const frisch = new Set(); // gerade abgehakt: bleibt an seiner Stelle, damit unter dem Finger nichts verrutscht
 
@@ -54,7 +54,7 @@ export default {
     const FEHLER = { besetzt: 'Das Dokument ist gerade beschäftigt. Ich versuche es gleich noch einmal.', unbekannt: 'Dieses Dokument finde ich nicht mehr. Bitte wähle eins aus.', titel: 'Der Titel muss „Packliste“ enthalten.' };
     async function hole(id) {
       if (laedt) { nochmal = true; return; }
-      laedt = true; erreicht = false;
+      laedt = true; erreicht = false; zuletzt = Date.now();
       try {
         do {
           nochmal = false;
@@ -86,7 +86,7 @@ export default {
       } catch (e) {
         const da = s.lies('_stand');
         meldung = da ? 'Kein Kontakt zum Dokument. Du siehst den letzten Stand, Änderungen werden gemerkt.' : 'Die Packliste erscheint, sobald das Google-Skript auf dem neuen Stand ist und Google Docs öffnen darf. Führe dort einmal „pruefen“ aus.';
-      } finally { laedt = false; if (!w.ende.aborted) { zeichne(); if (erreicht) planen(); } }
+      } finally { laedt = false; if (!w.ende.aborted) { if (!['zeit', 'naechste'].includes(ansicht)) zeichne(); /* halb Ausgefülltes nicht wegwischen */ if (erreicht) planen(); } }
     }
     function planen() {
       clearTimeout(uhr);
@@ -217,8 +217,11 @@ export default {
 
     clearTimeout(nachlauf);
     zeichne(); hole(); planen();
-    const takt = setInterval(() => { if (!document.hidden) hole(s.lies('_stand')?.id); }, NEU_LADEN);
-    w.beiAenderung(() => { if (ansicht === 'liste') zeichne(); });
+    const takt = setInterval(() => { if (w.sichtbar()) hole(s.lies('_stand')?.id); }, NEU_LADEN);
+    w.beiAenderung(() => {
+      if (ansicht === 'liste') zeichne();
+      if (w.sichtbar() && Date.now() - zuletzt > NEU_LADEN) hole(s.lies('_stand')?.id); // zurück im Reiter
+    });
     return () => {
       clearInterval(takt); clearTimeout(uhr); spaeter(w);
     };
