@@ -2,7 +2,7 @@
 
 Persönliche App für Aufgaben und Alltag. Oberfläche als installierbare Web-App (GitHub Pages), dahinter ein Google-Skript im eigenen Konto.
 
-**Dieses Repository ist öffentlich.** Hier steht nur Programmcode: keine Schlüssel, keine persönlichen Links, IDs oder Daten. Die stehen im Google-Skript (Datei „Einstellungen“ und Skripteigenschaften).
+**Dieses Repository ist öffentlich.** Hier steht nur Programmcode: keine Schlüssel, keine persönlichen Links, IDs oder Daten. Die stehen im Google-Skript (Datei „Einstellungen“ und Skripteigenschaften). Einzige Ausnahme: der ohnehin öffentliche Griffbrett-Rechner in der Werkstatt.
 
 | Datei | Aufgabe |
 |---|---|
