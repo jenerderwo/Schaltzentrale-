@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { gruppen, suchbegriffe, vorschlaege } from './orte.js';
 import { alsText, jeNacht, karte, nachtHinweis, naechte, pruefe, suche } from './logik.js';
 const U = (name, m) => ({ name, kurz: '', ort: '', link: '', von: '', bis: '', preis: null, wieder: 'ja', gut: '', schlecht: '', ...m });
 test('Nächte und Preis je Nacht', () => {
@@ -42,4 +43,23 @@ test('Beschreibung: gesichert, gefunden, verschickt; ältere Einträge ohne sie 
 test('Karte und Text', () => {
   assert.equal(karte(U('Hütte & See', { ort: 'Dorf' })), 'https://www.google.com/maps/search/?api=1&query=H%C3%BCtte%20%26%20See%2C%20Dorf');
   assert.equal(alsText(U('Hütte', { gut: 'ruhig' })), 'Hütte\nGut: ruhig');
+});
+test('Ort: nur Ortsnamen suchen, keine Straße', () => {
+  assert.deepEqual(suchbegriffe('Seeweg 5, 12345 Musterdorf, Italien'), { namen: ['Musterdorf', 'Italien'], plz: '12345', teile: ['musterdorf', 'italien'] });
+  assert.deepEqual(suchbegriffe('Musterdorf bei Großstadt').namen, ['Musterdorf bei Großstadt', 'Musterdorf', 'Großstadt']);
+  assert.deepEqual(suchbegriffe('Waldstraße 12').namen, []);
+  assert.deepEqual(suchbegriffe('').namen, []);
+});
+test('Gleichnamige Orte: Land, Region oder Postleitzahl entscheiden', () => {
+  const o = (name, country, admin1, postcodes) => ({ name, country, admin1, postcodes, latitude: 1, longitude: 2 });
+  const r = { results: [o('Neudorf', 'Deutschland', 'Nordland', ['11111']), o('Neudorf', 'Österreich', 'Tal'), o('Neudorf', 'Deutschland', 'Südland', ['22222'])] };
+  const erster = text => vorschlaege(r, suchbegriffe(text))[0].text;
+  assert.equal(erster('Neudorf'), 'Neudorf, Nordland, Deutschland');
+  assert.equal(erster('Neudorf, Österreich'), 'Neudorf, Tal, Österreich');
+  assert.equal(erster('22222 Neudorf'), 'Neudorf, Südland, Deutschland');
+  assert.deepEqual(vorschlaege({}, suchbegriffe('x')), []);
+});
+test('Gleicher Punkt, eine Markierung; ohne Punkt keine', () => {
+  const g = gruppen([U('a', { pos: { lat: 47.1, lon: 8.2 } }), U('b', { pos: { lat: 47.1001, lon: 8.2 } }), U('c', { pos: null }), U('d')]);
+  assert.deepEqual(g.map(p => p.wer.map(u => u.name)), [['a', 'b']]);
 });

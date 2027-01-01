@@ -12,3 +12,15 @@
 .wahl input:focus-visible+span{outline:2px solid var(--clay);outline-offset:2px}
 .eintrag .kurz{display:block;margin:2px 0}
 .nacht{display:block;margin-top:2px;font-size:15px}
+#karte{height:clamp(260px,44vh,480px);border-radius:14px;border:1px solid var(--hair);background:var(--wash);margin:8px 0;isolation:isolate;font:inherit}
+@media(prefers-color-scheme:dark){#karte .leaflet-tile-pane{filter:brightness(.75)}}
+.punkt{background:none;border:0}
+.fahne{position:absolute;left:0;top:0;transform:translate(-50%,calc(-100% - 7px));display:grid;place-items:center;min-width:36px;height:32px;padding:0 10px;border-radius:10px;background:var(--clay);color:#fff;font:700 14px/1 -apple-system,"Segoe UI",Roboto,sans-serif;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.fahne::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:inherit;transform:translateX(-50%) rotate(45deg);z-index:-1}
+.fahne::before{content:"";position:absolute;inset:-6px -4px -10px}
+.fahne.nein{background:#77756d}
+.fahne.an{background:#2e2c27;outline:2px solid #fff}
+.punkt:focus-visible{outline:none}.punkt:focus-visible .fahne{outline:3px solid #1a73e8}
+#karte .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:22px;color:#2e2c27}
+#karte .leaflet-control-attribution{font-size:11px;color:#333}
+.such{grid-template-columns:minmax(0,1fr) auto;margin:8px 0}

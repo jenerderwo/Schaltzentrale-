@@ -56,7 +56,7 @@ let scrollT;
 track.addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(() => markiere(Math.round(track.scrollLeft / track.clientWidth)), 60); }, { passive: true });
 addEventListener('resize', () => { track.scrollLeft = aktiv * track.clientWidth; });
 document.addEventListener('keydown', e => {
-  if (e.composedPath()[0].closest?.('input, textarea, select') || e.target.closest('dialog, .voll')) return; // composedPath: sieht auch Felder in der abgeschirmten Fläche eines Experiments
+  if (e.composedPath()[0].closest?.('input, textarea, select, [data-pfeiltasten]') || e.target.closest('dialog, .voll')) return; // composedPath: sieht auch Felder in der abgeschirmten Fläche eines Experiments
   const n = aktiv + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
   if (n !== aktiv && panes[n]) zeige(panes[n].id, true);
 });
