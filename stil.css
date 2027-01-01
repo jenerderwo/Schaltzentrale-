@@ -190,6 +190,11 @@ button.tile{font:inherit;color:inherit;text-align:left;cursor:pointer}
 .laborKarte>button:focus-visible{outline:2px solid var(--clay);outline-offset:2px;border-radius:6px}
 input[type=checkbox]{accent-color:var(--clay)}
 .what,.sub,.empty,.hinweise span,.tile b,.tile span{overflow-wrap:anywhere}
-#direkt-urlaub:not(:empty){margin-top:18px}
+.unterreiter{display:flex;gap:4px;margin:20px 0 14px;border-bottom:1px solid var(--hair)}
+.unterreiter button{all:unset;cursor:pointer;flex:1;min-height:44px;display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--soft);border-bottom:3px solid transparent;margin-bottom:-1px}
+.unterreiter button[aria-current=true]{color:var(--clay);border-color:var(--clay)}
+.unterreiter button:focus-visible{outline:2px solid var(--clay);outline-offset:-4px;border-radius:8px}
+.unterreiter[hidden]+div:not(:empty){margin-top:18px}
+@media(min-width:900px){.unterreiter button{flex:none;padding:0 18px}}
 /* Übersicht am PC: ganze Breite, Gruppen nebeneinander */
 @media(min-width:900px){#uebersicht .in{max-width:none}#gruppen,#uebersicht .fuss{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 36px}#uebersicht .fuss>*{max-width:560px}#labor-uebersicht .tiles{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}

@@ -14,12 +14,12 @@ const $ = id => document.getElementById(id);
 export function starteLabor(app) {
   const an = new Set((lies(AN) || []).filter(id => EXPERIMENTE.some(x => x.id === id)));
   const fehler = {};                 // id → letzter Fehlertext in dieser Sitzung
-  const laufend = new Map();         // Ort ('seite', 'karte:<id>' oder 'reiter:<bereich>') → { id, z, aufraeumen }
+  const laufend = new Map();         // Ort ('seite', 'karte:<id>' oder 'reiter:<id>') → { id, z, aufraeumen }
   const sichern = () => schreib(AN, [...an]);
   const zu = id => EXPERIMENTE.find(x => x.id === id);
 
-  // Was fest in einem Reiter steht, ist auf jedem Gerät einmal von selbst an. Danach gilt Davids Schalter.
-  const bekannt = lies(DIREKT) || [], neu = EXPERIMENTE.filter(x => x.direkt && !bekannt.includes(x.id));
+  // Manches ist auf jedem Gerät einmal von selbst an. Danach gilt Davids Schalter.
+  const bekannt = lies(DIREKT) || [], neu = EXPERIMENTE.filter(x => x.vonAnfang && !bekannt.includes(x.id));
   if (neu.length) { neu.forEach(x => an.add(x.id)); sichern(); schreib(DIREKT, [...bekannt, ...neu.map(x => x.id)]); }
 
   // Hat sich ein Experiment beim letzten Start aufgehängt, steht die Wache noch da: abschalten.
@@ -118,8 +118,9 @@ export function starteLabor(app) {
   function oeffne(id, start) {
     if (zu(id).direkt) { // nie zweimal zugleich: immer der Reiter, kein Vollbild
       if (offen) { zurueckZu.length = 0; app.schliessen(); }
+      gewaehlt[zu(id).bereich] = id;
       app.zeigeReiter(zu(id).bereich);
-      return reiterWechsel(app.reiter()); // beim Start über die Adresse kennt die App das Labor noch nicht
+      return reiterWechsel(app.reiter(), start); // beim Start über die Adresse kennt die App das Labor noch nicht
     }
     zeigeVoll(id);
     zaehle(id);
@@ -128,25 +129,43 @@ export function starteLabor(app) {
     starte(id, 'seite', huelle, { start });
   }
 
-  // ---------- Fest in einem Reiter ----------
-  /** Startet beim ersten Betreten des Reiters und läuft dann weiter, damit beim Zurückwischen alles noch so dasteht. */
-  function imReiter(bereich) {
-    const x = EXPERIMENTE.find(x => x.direkt && x.bereich === bereich), ort = 'reiter:' + bereich;
-    if (!x) return;
-    if (!an.has(x.id)) { beende(ort); return $('direkt-' + bereich).replaceChildren(); }
-    if (app.reiter() !== bereich) return;
-    if (laufend.has(ort)) return laufend.get(ort).z.geaendert();
+  // ---------- Fest in einem Reiter, mit Unterreitern ----------
+  const gewaehlt = {}; // Bereich → Unterreiter; nach jedem Start der erste
+  /** Ein Unterreiter startet beim ersten Betreten und läuft dann weiter, damit beim Zurückkommen alles noch so dasteht. */
+  function imReiter(bereich, start) {
+    const teil = EXPERIMENTE.filter(x => x.direkt && x.bereich === bereich);
+    if (!teil.length) return;
+    const platz = $('direkt-' + bereich), da = teil.filter(x => an.has(x.id));
+    for (const x of teil) if (!an.has(x.id)) { beende('reiter:' + x.id); platz.querySelector(`[data-teil="${x.id}"]`)?.remove(); }
+    const x = da.find(x => x.id === gewaehlt[bereich]) || da[0], leiste = $('leiste-' + bereich);
+    leiste.hidden = da.length < 2;
+    leiste.innerHTML = da.map(y => `<button type="button" data-unter="${y.id}" aria-current="${y === x}">${esc(y.direkt)}</button>`).join('');
+    for (const k of platz.children) k.hidden = k.dataset.teil !== x?.id;
+    if (!x || app.reiter() !== bereich) return;
+    const ort = 'reiter:' + x.id;
+    if (laufend.has(ort) && !start) return laufend.get(ort).z.geaendert();
+    platz.querySelector(`[data-teil="${x.id}"]`)?.remove();
     const huelle = document.createElement('div');
-    $('direkt-' + bereich).replaceChildren(huelle);
+    huelle.dataset.teil = x.id;
+    platz.append(huelle);
     zaehle(x.id);
-    starte(x.id, 'seite', huelle, { ort, sichtbar: () => !offen && app.reiter() === bereich });
+    starte(x.id, 'seite', huelle, { start, ort, sichtbar: () => !offen && app.reiter() === bereich && !huelle.hidden });
   }
+  document.addEventListener('click', e => {
+    const id = e.target.closest('[data-unter]')?.dataset.unter;
+    if (!id) return;
+    const { bereich } = zu(id);
+    gewaehlt[bereich] = id; imReiter(bereich);
+    $('leiste-' + bereich).querySelector(`[data-unter="${id}"]`)?.focus({ preventScroll: true }); // die Leiste ist neu gezeichnet
+  });
   let vorher = app.reiter();
-  function reiterWechsel(id) {
-    if (vorher !== id && laufend.has('reiter:' + vorher)) auffrischen(); // Karte auf „Heute“ zeigt gleich den neuen Stand
+  function reiterWechsel(id, start) {
+    if (vorher !== id && [...laufend.keys()].some(o => o.startsWith('reiter:'))) auffrischen(); // Karte auf „Heute“ zeigt gleich den neuen Stand
     vorher = id;
-    imReiter(id);
+    imReiter(id, start);
   }
+  /** Steht in einem Reiter ein angefangenes Formular? Dann darf die App sich nicht neu laden. */
+  const angefangen = () => [...document.querySelectorAll('[data-teil]')].some(h => [...h.shadowRoot?.querySelectorAll('form input:not([type=radio],[type=checkbox]), form textarea') || []].some(f => f.value));
 
   // ---------- Darstellung ----------
   const kachel = x => `<button type="button" class="tile" data-labor="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.kurz)}</span></button>`;
@@ -231,7 +250,6 @@ export function starteLabor(app) {
   return {
     geaendert: auffrischen,
     reiter: reiterWechsel,
-    /** Vollbild offen, oder David schreibt gerade in ein Feld im Reiter */
-    offen: () => !!offen || !!document.activeElement?.closest('[id^="direkt-"]')
+    offen: () => !!offen || angefangen()
   };
 }

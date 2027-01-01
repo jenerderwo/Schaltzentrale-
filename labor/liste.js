@@ -1,5 +1,6 @@
 // Alle Experimente. bereich: in welchem Reiter die Kachel erscheint ('uebersicht', 'werkstatt' oder 'urlaub').
-// direkt: steht fest in diesem Reiter statt hinter einer Kachel und ist von Anfang an eingeschaltet (höchstens eins je Reiter).
+// direkt: Name des Unterreiters. Das Experiment steht dann fest in seinem Reiter statt hinter einer Kachel (Reihenfolge wie hier).
+// vonAnfang: auf jedem Gerät einmal von selbst eingeschaltet.
 // name und kurz stehen auch in modul.js; hier noch einmal, damit die Liste ohne Laden der Experimente erscheint (tests/labor.test.js vergleicht).
 export const EXPERIMENTE = [
   { id: 'unterwegs', name: 'Unterwegs', kurz: 'Dein nächster Weg auf einen Blick: wann du losmusst, welches Wetter dich erwartet und ob der Bus pünktlich ist.', bereich: 'uebersicht', karte: true, skript: true },
@@ -27,7 +28,7 @@ export const EXPERIMENTE = [
   { id: 'werkrechner', name: 'Werkrechner', kurz: 'Acht kleine Rechner für die Werkbank, von der Saitenlage bis zum Kondensator.', bereich: 'werkstatt' },
   { id: 'holzluft', name: 'Holz und Luft', kurz: 'Schätzt aus dem Wetter, wie trocken die Werkstatt wird, und wie viel Holz sich dadurch bewegt.', bereich: 'werkstatt', karte: true },
   { id: 'klopfton', name: 'Klopfton', kurz: 'Hört Klopftöne, vergleicht vorher und nachher und schätzt, wie steif ein Deckenholz ist.', bereich: 'werkstatt' },
-  { id: 'urlaub', name: 'Urlaub', kurz: 'Eure gemeinsame Packliste aus dem Google-Dokument, mit Abhaken und Countdown.', bereich: 'urlaub', karte: true, skript: true, direkt: true },
-  { id: 'urlaubsmodus', name: 'Urlaubsmodus', kurz: 'Räumt vor der Reise deine Aufgaben aus dem Weg und lässt Abläufe bis zur Rückkehr ruhen.', bereich: 'urlaub', karte: true, skript: true },
-  { id: 'unterkuenfte', name: 'Unterkünfte', kurz: 'Hält fest, wo ihr gut geschlafen habt, was es gekostet hat und ob ihr wieder hinwollt.', bereich: 'urlaub' }
+  { id: 'urlaub', name: 'Urlaub', kurz: 'Eure gemeinsame Packliste aus dem Google-Dokument, mit Abhaken und Countdown.', bereich: 'urlaub', karte: true, skript: true, direkt: 'Packliste', vonAnfang: true },
+  { id: 'unterkuenfte', name: 'Unterkünfte', kurz: 'Hält fest, wo ihr gut geschlafen habt, was es gekostet hat und ob ihr wieder hinwollt.', bereich: 'urlaub', direkt: 'Unterkünfte', vonAnfang: true },
+  { id: 'urlaubsmodus', name: 'Urlaubsmodus', kurz: 'Räumt vor der Reise deine Aufgaben aus dem Weg und lässt Abläufe bis zur Rückkehr ruhen.', bereich: 'urlaub', karte: true, skript: true, direkt: 'Urlaubsmodus' }
 ];
