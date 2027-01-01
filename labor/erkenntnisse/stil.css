@@ -1,0 +1,5 @@
+#neu label:first-child{margin-top:0}
+#neu #name{margin-top:8px}
+#suche{margin-bottom:4px}
+.eintrag{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;overflow-wrap:anywhere}
+.eintrag .sub{display:block}

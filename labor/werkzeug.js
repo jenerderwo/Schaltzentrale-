@@ -43,7 +43,7 @@ export function werkzeugFuer(id, app, start = {}, sichtbar = () => true) {
   const ende = new AbortController(), zuhoerer = new Set();
   // Gerade erst angelegt: Todoist kennt sie noch nicht und würde die Änderung ablehnen.
   const gespeichert = a => { const gut = !!a?.id && !a.wartet && !String(a.id).startsWith('neu:'); if (!gut) w.melde('Die Aufgabe wird noch gespeichert. Versuch es gleich noch einmal.'); return gut; };
-  let hosts = [];
+  let hosts = [], skriptTeil = id;
   const w = {
     id, esc, start, ende: ende.signal, speicher: speicherFuer(id),
     /** Schreibgeschützte Kopie des Stands */
@@ -71,11 +71,11 @@ export function werkzeugFuer(id, app, start = {}, sichtbar = () => true) {
       if (!r.ok) throw new Error('Antwort ' + r.status);
       return r.json();
     },
-    skript: anfrage => app.skript(id, anfrage)
+    skript: anfrage => app.skript(skriptTeil, anfrage)
   };
   return {
     werkzeug: w,
-    erlaube(liste) { hosts = liste || []; },
+    erlaube(modul) { hosts = modul.hosts || []; skriptTeil = modul.skriptTeil || id; },
     geaendert() { for (const tun of zuhoerer) try { tun(); } catch (e) { console.error(`Labor ${id}:`, e); } },
     beenden() { zuhoerer.clear(); ende.abort(); }
   };

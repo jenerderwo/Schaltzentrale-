@@ -36,7 +36,7 @@ const app = {
 for (const teil of ['seite', 'karte']) {
   if (!modul[teil]) continue;
   const z = werkzeugFuer(id, app, Object.fromEntries(new URLSearchParams(location.search)));
-  z.erlaube(modul.hosts);
+  z.erlaube(modul);
   alle.push(z);
   await modul[teil](await flaeche(document.getElementById(teil), ordner, modul.stil), z.werkzeug);
 }

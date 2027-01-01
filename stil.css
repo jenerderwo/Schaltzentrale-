@@ -190,8 +190,8 @@ button.tile{font:inherit;color:inherit;text-align:left;cursor:pointer}
 .laborKarte>button:focus-visible{outline:2px solid var(--clay);outline-offset:2px;border-radius:6px}
 input[type=checkbox]{accent-color:var(--clay)}
 .what,.sub,.empty,.hinweise span,.tile b,.tile span{overflow-wrap:anywhere}
-.unterreiter{display:flex;gap:4px;margin:20px 0 14px;border-bottom:1px solid var(--hair)}
-.unterreiter button{all:unset;cursor:pointer;flex:1;min-height:44px;display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--soft);border-bottom:3px solid transparent;margin-bottom:-1px}
+.unterreiter{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;margin:20px 0 14px;border-bottom:1px solid var(--hair)}
+.unterreiter button{all:unset;cursor:pointer;flex:1 0 auto;box-sizing:border-box;padding:0 8px;min-height:44px;display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--soft);border-bottom:3px solid transparent}
 .unterreiter button[aria-current=true]{color:var(--clay);border-color:var(--clay)}
 .unterreiter button:focus-visible{outline:2px solid var(--clay);outline-offset:-4px;border-radius:8px}
 .unterreiter[hidden]+div:not(:empty){margin-top:18px}

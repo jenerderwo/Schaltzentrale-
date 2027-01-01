@@ -37,6 +37,7 @@ Weitere eigene `.js`, `.svg`, `.png` sind erlaubt. Alles zusammen unter 400 kB. 
 | `w.melde(text, zurueck)` | kurze Meldung, mit `zurueck` erscheint „Rückgängig“ |
 | `w.hole(url)` | JSON von einer öffentlichen Quelle ohne Schlüssel. Adresse vorher in `hosts` eintragen. Fremde Bilder stehen in `bilder` und von Hand in der Sicherheitsregel (img-src). Nie Persönliches mitschicken (Name, Adresse, Termintexte, Aufgaben), Orte höchstens auf 0,1 Grad gerundet |
 | `w.skript(anfrage)` | eigener Teil im Google-Skript, siehe unten |
+| `skriptTeil` in `modul.js` | Kennung eines anderen Experiments, dessen Skript-Teil dieses mitbenutzt (z. B. `urlaub` für Dokumente) |
 | `w.esc(text)` | Pflicht für jeden Text, der in `innerHTML` landet |
 | `w.start` | Angaben beim direkten Öffnen über `?labor=<id>&name=wert` (Kurzbefehl, Teilen aus Android), sonst `{}`. Geteiltes kommt als `titel`, `text`, `link` bei `erfassen` an. Werte von außen nie ungeprüft als HTML oder Link verwenden |
 | `w.istAn(id)`, `w.oeffnen(id)` | Ist ein anderes Experiment eingeschaltet? Öffnen (`false`, wenn es aus ist). Schließt David es, öffnet sich das eigene neu, `seite()` läuft also noch einmal: Stand vorher speichern |

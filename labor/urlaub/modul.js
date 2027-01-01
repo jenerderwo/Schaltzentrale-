@@ -61,7 +61,7 @@ export default {
           if (!id) {
             const r = await w.skript({ art: 'dokumente' });
             if (!r?.dokumente) throw new Error('alt');
-            dokumente = r.dokumente; s.schreib('_dokumente', dokumente);
+            dokumente = r.dokumente.filter(d => !/erkenntnis/i.test(d.titel)); /* die Sammlung fürs nächste Mal ist keine Reise */ s.schreib('_dokumente', dokumente);
             id = s.lies('gewaehlt') || dokumente[0]?.id;
             if (!id) { meldung = ''; ansicht = 'leer'; break; }
           }

@@ -65,7 +65,7 @@ export async function starteLabor(app) {
     laufend.set(ort, eintrag);
     try {
       const { default: modul } = await import(`./${id}/modul.js`);
-      z.erlaube(modul.hosts);
+      z.erlaube(modul);
       if (!modul[teil]) { laufend.delete(ort); return false; }
       const inhalt = await flaeche(huelle, `labor/${id}`, modul.stil);
       if (laufend.get(ort) !== eintrag) return false; // inzwischen geschlossen
@@ -153,6 +153,8 @@ export async function starteLabor(app) {
     const x = da.find(x => x.id === gewaehlt[bereich]) || da[0], leiste = $('leiste-' + bereich);
     leiste.hidden = !da.length;
     leiste.innerHTML = da.map(y => `<button type="button" data-unter="${y.id}" aria-current="${y === x}">${esc(y.direkt)}</button>`).join('');
+    const jetzt = leiste.querySelector('[aria-current=true]');
+    if (jetzt) leiste.scrollLeft = jetzt.offsetLeft - leiste.offsetLeft - 40; // auf dem Handy passen nicht alle nebeneinander
     for (const k of platz.children) k.hidden = k.dataset.teil !== x?.id;
     if (!x || app.reiter() !== bereich) return;
     const ort = 'reiter:' + x.id;
