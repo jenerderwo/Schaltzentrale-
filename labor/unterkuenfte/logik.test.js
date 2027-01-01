@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gruppen, suchbegriffe, vorschlaege } from './orte.js';
-import { alsText, jeNacht, karte, nachtHinweis, naechte, pruefe, suche } from './logik.js';
+import { gruppen, inDerNaehe, suchbegriffe, vorschlaege } from './orte.js';
+import { alsText, auswahl, filtere, jeNacht, karte, nachtHinweis, naechte, pruefe, suche } from './logik.js';
 const U = (name, m) => ({ name, kurz: '', ort: '', link: '', von: '', bis: '', preis: null, wieder: 'ja', gut: '', schlecht: '', ...m });
 test('Nächte und Preis je Nacht', () => {
   const u = U('a', { von: '2026-08-03', bis: '2026-08-08', preis: 402 });
@@ -23,8 +23,9 @@ test('Suche: alle Wörter, „nein“ unten, Neuestes zuerst', () => {
   assert.deepEqual(suche(l, 'sauna seeland'), []);
 });
 test('Eingaben prüfen', () => {
-  const f = { name: ' Hütte ', ort: '', link: '', von: '', bis: '', preis: '', wieder: '', gut: '', schlecht: '' };
-  assert.deepEqual(pruefe(f).u, U('Hütte', { wieder: 'vielleicht' }));
+  const f = { name: ' Hütte ', ort: '', link: '', von: '', bis: '', preis: '', wieder: '', gut: '', schlecht: '', merkmale: [] };
+  assert.deepEqual(pruefe(f).u, U('Hütte', { wieder: 'vielleicht', merkmale: [] }));
+  assert.deepEqual(pruefe({ ...f, merkmale: ['Küche', 'Erfunden'] }).u.merkmale, ['Küche']);
   assert.match(pruefe({ ...f, name: ' ' }).fehler, /heißt/);
   assert.match(pruefe({ ...f, link: 'javascript:alert(1)' }).fehler, /https/);
   assert.match(pruefe({ ...f, preis: 'viel' }).fehler, /Zahl/);
@@ -62,4 +63,17 @@ test('Gleichnamige Orte: Land, Region oder Postleitzahl entscheiden', () => {
 test('Gleicher Punkt, eine Markierung; ohne Punkt keine', () => {
   const g = gruppen([U('a', { pos: { lat: 47.1, lon: 8.2 } }), U('b', { pos: { lat: 47.1001, lon: 8.2 } }), U('c', { pos: null }), U('d')]);
   assert.deepEqual(g.map(p => p.wer.map(u => u.name)), [['a', 'b']]);
+});
+test('Filter: Bewertung eine davon, Merkmale alle, Preis je Nacht', () => {
+  const m = (...x) => ({ merkmale: x }), l = [U('a', { wieder: 'ja', ...m('Küche', 'Ruhig'), preis: 100, von: '2026-01-01', bis: '2026-01-03' }), U('b', { wieder: 'nein', ...m('Küche') }), U('c', { wieder: 'vielleicht', preis: 90, von: '2026-01-01', bis: '2026-01-02' }), U('d', { wieder: 'wunsch' })];
+  const namen = f => filtere(l, { wieder: [], merkmale: [], preis: 0, ...f }).map(u => u.name).join('');
+  assert.deepEqual([namen({}), namen({ wieder: ['ja', 'nein'] }), namen({ merkmale: ['Küche', 'Ruhig'] }), namen({ preis: 60 }), namen({ preis: 90 }), namen({ wieder: ['nein'], preis: 90 })], ['abcd', 'ab', 'a', 'a', 'ac', '']);
+  assert.deepEqual(auswahl(l), { wieder: { ja: 1, vielleicht: 1, nein: 1, wunsch: 1 }, merkmale: ['Ruhig', 'Küche'], grenzen: [60, 80] });
+});
+test('In der Nähe: Luftlinie, nächste zuerst, ohne Punkt nicht dabei', () => {
+  const berlin = { lat: 52.52, lon: 13.405 }, l = [U('Hamburg', { pos: { lat: 53.551, lon: 9.994 } }), U('Potsdam', { pos: { lat: 52.4, lon: 13.06 } }), U('ohne')];
+  const r = inDerNaehe(l, berlin);
+  assert.deepEqual(r.map(x => x.u.name), ['Potsdam', 'Hamburg']);
+  assert.ok(Math.abs(r[1].km - 255) <= 2 && Math.abs(r[0].km - 27) <= 1);
+  assert.equal(inDerNaehe(l, berlin, 1).length, 1);
 });

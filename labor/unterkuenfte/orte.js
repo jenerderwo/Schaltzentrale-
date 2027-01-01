@@ -33,3 +33,11 @@ export function gruppen(liste) {
   for (const u of liste) if (u.pos) { const k = u.pos.lat.toFixed(3) + ' ' + u.pos.lon.toFixed(3); g.set(k, [...g.get(k) || [], u]); }
   return [...g].map(([key, wer]) => ({ key, lat: wer[0].pos.lat, lon: wer[0].pos.lon, wer }));
 }
+
+/** Luftlinie in Kilometern. */
+export function entfernung(a, b) {
+  const g = Math.PI / 180, x = Math.sin((b.lat - a.lat) * g / 2) ** 2 + Math.cos(a.lat * g) * Math.cos(b.lat * g) * Math.sin((b.lon - a.lon) * g / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(Math.min(1, x)));
+}
+/** Die nächsten Unterkünfte zu einem Ziel → [{ u, km }] */
+export const inDerNaehe = (liste, ziel, n = 5) => liste.filter(u => u.pos).map(u => ({ u, km: Math.round(entfernung(ziel, u.pos)) })).sort((a, b) => a.km - b.km).slice(0, n);
