@@ -28,10 +28,11 @@ export function deute(absaetze = []) {
 }
 
 const gleich = (a, b) => kurz(a).toLowerCase() === kurz(b).toLowerCase();
-/** Änderungen, die noch nicht im Dokument stehen, schon anzeigen. art: 'haken' {liste, roh, an} | 'neu' {liste, text} */
+/** Änderungen, die noch nicht im Dokument stehen, schon anzeigen. art: 'haken' {liste, roh, an} | 'neu' {liste, text}, mit neueListe: Name einer weiteren Liste */
 export function mitWartenden(gedeutet, warten) {
   const listen = gedeutet.listen.map(l => ({ ...l, dinge: l.dinge.map(d => ({ ...d })) }));
   for (const b of warten) {
+    if (b.neueListe) { if (!listen.some(l => gleich(l.name, b.neueListe))) listen.push({ name: b.neueListe, roh: b.text, nr: b.nr + 1, dinge: [] }); continue; }
     const hier = listen.filter(x => x.name === b.liste), l = hier[0];
     if (!l) continue;
     if (b.art === 'neu' && !l.dinge.some(d => gleich(d.text, b.text))) l.dinge.push({ text: b.text, roh: b.text, nr: Infinity, da: false, wartet: true });

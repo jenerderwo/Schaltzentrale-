@@ -30,3 +30,6 @@ details[open]>summary::before{transform:rotate(90deg);transform-origin:5px 55%}
 .paar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tipp{padding:8px 0;overflow-wrap:anywhere}.tipp .sub,.ding .sub{display:block}
 #auswahl{margin-top:14px}
+.was{overflow-wrap:anywhere}
+.zeile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.mit{display:flex;flex-wrap:wrap;gap:4px 24px}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ausVorlagen, deuteVorlagen, ordneReisen, leseReisezeit, passendeLaenge, relevant, standardReise, zeitAusKopf } from './reisen.js';
+import { ausVorlagen, beschreibung, deuteVorlagen, ergaenzeListen, listenName, ordneReisen, leseReisezeit, passendeLaenge, relevant, standardListen, standardReise, zeitAusKopf } from './reisen.js';
 const Z = (von, bis) => ({ von, bis }), D = (id, titel = 'Packliste ' + id) => ({ id, titel });
 test('Laufende Reise zuerst, dann die nächste, dann ohne Datum, dann vergangene', () => {
   const zeiten = { alt: Z('2026-05-01', '2026-05-03'), aelter: Z('2025-05-01', '2025-05-03'), spaet: Z('2027-08-01', '2027-08-09'), jetzt: Z('2026-12-28', '2027-01-03'), bald: Z('2027-02-01', '2027-02-02') };
@@ -48,4 +48,17 @@ test('Erkenntnisse: nur erkennbar Unpassendes fällt zurück, „immer“ nie', 
   assert.equal(p('Seelander Hütte', Z('2027-08-01', '2027-08-05')), '01235');
   assert.equal(p('Bergdorf', null), '21345');
   const x = relevant(l, { ort: 'Bergdorf', zeit: null }); assert.equal(x.passt.length + x.weitere.length, l.length);
+});
+test('Beschreibung: aus dem Dokument gelesen, holt passende Erkenntnisse nach vorn', () => {
+  assert.equal(beschreibung(['3.8.2027 bis 10.8.2027', 'Wandern mit Zelt'], '2027-01-01'), 'Wandern mit Zelt');
+  const l = ['Dicke Socken doppelt', 'Zum Wandern im Winter Grödel', 'Im Zelt wird es kalt'].map(text => ({ text, reise: 'Seeland' })), zeit = Z('2027-08-01', '2027-08-05');
+  assert.deepEqual(relevant(l, { ort: 'Bergdorf', zeit, was: 'Wir wollen wandern' }).passt.map(x => l.findIndex(y => y.text === x.text)), [1, 0, 2]);
+  assert.deepEqual(relevant(l, { ort: 'Bergdorf', zeit }).passt.map(x => l.findIndex(y => y.text === x.text)), [0, 2]);
+});
+test('Feste Listen kommen aus „Immer“ und fehlen nie, außer das Dokument hat keine Listen', () => {
+  const namen = standardListen(deuteVorlagen([H('Immer'), P('Mia:'), P('a'), P('Alex:'), P('Gemeinsam:')]));
+  assert.deepEqual(namen, ['Mia', 'Alex']);
+  assert.deepEqual(ergaenzeListen([{ name: 'alex', nr: 3 }], namen).map(l => [l.name, !!l.fehlt]), [['Mia', true], ['alex', false]]);
+  assert.deepEqual(ergaenzeListen([{ name: 'Liste', nr: -1 }], namen).length, 1);
+  assert.equal(listenName(' Keller: unten '), 'Keller unten');
 });

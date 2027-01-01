@@ -153,3 +153,12 @@ test('frisch angelegt: lesbar und gelistet, obwohl Drives Suche es noch nicht fi
   assert.ok(s.ruf({ art: 'dokumente' }).dokumente.some(d => d.id === 'neu'));
   assert.equal(s.ruf({ art: 'lesen', id: 't' }).fehler, 'unbekannt');
 });
+test('weitere Liste hinter der letzten, das erste Ding landet gleich darauf; auch hinter Aufzählungspunkten', () => {
+  for (const typ of ['P', 'L']) {
+    const d = { p: { titel: 'Packliste', teile: [absatz('Mia:'), absatz('Zelt', { typ, durch: true })] } }, s = lade(d);
+    const r = s.ruf({ art: 'lesen', id: 'p', befehle: [{ uuid: '1', art: 'neu', liste: 'Keller', neueListe: 'Keller', titel: 'Mia:', nr: 0, text: 'Keller:' }, { uuid: '2', art: 'neu', liste: 'Keller', titel: 'Keller:', nr: 1, text: 'Seil' }] });
+    assert.deepEqual(r.ergebnisse, { 1: 'ok', 2: 'ok' });
+    assert.deepEqual(text(d.p), ['Mia:', 'Zelt', 'Keller:', 'Seil']);
+    assert.deepEqual(r.absaetze.map(a => a.durch), [false, true, false, false]);
+  }
+});

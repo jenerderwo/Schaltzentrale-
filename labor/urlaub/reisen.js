@@ -55,6 +55,14 @@ export function deuteVorlagen(absaetze = []) {
   }
   return bloecke.filter(b => b.listen.length);
 }
+/** Für wen immer eine Liste da ist: die Namen unter „Immer“. So stehen keine Namen im Code. */
+export const standardListen = bloecke => [...new Set(bloecke.filter(b => b.art === 'immer').flatMap(b => b.listen.map(l => l.name)))].filter(n => !/^gemeinsam$/i.test(n));
+/** Fehlende davon leer voranstellen (fehlt: true, steht noch nicht im Dokument). Ein Dokument ganz ohne „Name:“ bleibt, wie es ist. */
+export function ergaenzeListen(listen, namen) {
+  if (listen[0]?.nr === -1) return listen;
+  return [...namen.filter(n => !listen.some(l => l.name.toLowerCase() === n.toLowerCase())).map(n => ({ name: n, roh: n + ':', nr: 0, dinge: [], fehlt: true })), ...listen];
+}
+export const listenName = s => kurz(String(s || '').replace(/:/g, ' ')).slice(0, 39).trim();
 export const naechte = (von, bis) => von && bis ? tageBis(von, bis) : null;
 /** Name der passenden Länge; unter der kürzesten die kürzeste, ohne Datum keine */
 export function passendeLaenge(bloecke, n) {
@@ -79,6 +87,10 @@ export function ausVorlagen(bloecke, laenge, extras = []) {
 const MONATSWOERTER = /^(januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|urlaub|reise|ausflug|tagesausflug|wochenende)$/;
 /** Ortsnamen ohne Endung, damit „Belgien“ auch in „belgische“ steckt */
 const orte = s => kurz(s).toLowerCase().split(/[^a-zäöüß]+/).filter(x => x.length >= 4 && !MONATSWOERTER.test(x)).map(x => x.slice(0, Math.max(4, x.length - 2)));
+/** Wörter aus der Beschreibung, die nichts über die Reise sagen (schon gekürzt) */
+const FUELL = /^(eine|unse|wir|habe|soll|woll|werd|auch|dann|oder|nich|viel|viell|klei|klein|groß|schö|schön|paar|tage|nach|beim|dort|noch|sind|mehr|etwa|ohne|ganz|alle|über|zusam.*|gemeins.*|möch.*|könn.*)$/;
+/** Zeilen vor der ersten Liste, die kein Datum sind: die Beschreibung der Reise */
+export const beschreibung = (kopf, heute) => kopf.filter(k => !leseReisezeit(k, heute)).join(' ').slice(0, 300);
 const SAISON = [[/winter|schnee|\bski|glatteis|frost/i, [11, 12, 1, 2, 3]], [/sommer|hitze|sonnenbrand|sonnencreme|mücken/i, [5, 6, 7, 8, 9]], [/weihnacht|silvester/i, [12, 1]]];
 function monate({ von, bis }) {
   const r = [];
@@ -86,17 +98,17 @@ function monate({ von, bis }) {
   return r;
 }
 /**
- * Was gilt für diese Reise? liste: [{ text, reise }], ziel: { ort, zeit: { von, bis } oder null } → { passt, weitere }
+ * Was gilt für diese Reise? liste: [{ text, reise }], ziel: { ort, zeit: { von, bis } oder null, was: Beschreibung der Reise } → { passt, weitere }
  * Im Zweifel passt es: Aussortiert wird nur, was erkennbar an einen anderen Ort, eine andere Jahreszeit oder Dauer gebunden ist.
  */
-export function relevant(liste, { ort, zeit }) {
-  const hier = orte(ort), passt = [], weitere = [];
+export function relevant(liste, { ort, zeit, was = '' }) {
+  const hier = orte(ort), worte = orte(was).filter(x => !FUELL.test(x)), passt = [], weitere = [];
   for (const e of liste) {
-    const t = e.text.toLowerCase(), dort = hier.some(o => t.includes(o) || e.reise.toLowerCase().includes(o)), immer = /\b(immer|jedes mal)\b/.test(t), tag = zeit && zeit.von === zeit.bis;
+    const t = e.text.toLowerCase(), dort = hier.some(o => t.includes(o) || e.reise.toLowerCase().includes(o)), thema = worte.some(o => t.includes(o)), immer = /\b(immer|jedes mal)\b/.test(t), tag = zeit && zeit.von === zeit.bis;
     const fremd = !dort && orte(e.reise).some(o => t.includes(o));
     const jahreszeit = !!zeit && SAISON.some(([re, m]) => re.test(t) && !monate(zeit).some(x => m.includes(x)));
     const dauer = !!zeit && (tag ? /unterkunft|ferienwohnung|hotel|bettwäsche|übernacht|nächte/.test(t) : /tagesausfl/.test(t));
-    (immer || !(fremd || jahreszeit || dauer) ? passt : weitere).push({ ...e, rang: dort ? 0 : immer ? 1 : 2 });
+    (immer || thema || !(fremd || jahreszeit || dauer) ? passt : weitere).push({ ...e, rang: dort || thema ? 0 : immer ? 1 : 2 });
   }
   return { passt: passt.sort((a, b) => a.rang - b.rang), weitere };
 }

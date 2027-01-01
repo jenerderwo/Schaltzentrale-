@@ -1,6 +1,6 @@
 // Urlaub: Countdown und gemeinsame Packliste. Quelle ist ein Google-Dokument, das auch andere bearbeiten.
 import { absaetzeAus, alsText, amWeg, deute, erstMorgens, fehltVielleicht, fuerNaechste, mitWartenden, offen, reisestand, schonDrauf, tageBis, VOR_DER_TUER, ziel } from './logik.js';
-import { ausVorlagen, deuteVorlagen, leseReisezeit, naechte, ordneReisen, passendeLaenge, relevant, standardReise, zeitAusKopf } from './reisen.js';
+import { ausVorlagen, beschreibung, deuteVorlagen, ergaenzeListen, leseReisezeit, listenName, naechte, ordneReisen, passendeLaenge, relevant, standardListen, standardReise, zeitAusKopf } from './reisen.js';
 import { deute as deuteErkenntnisse, istErkenntnisDokument } from '../erkenntnisse/logik.js';
 
 const FRIST = 5000, WIEDER = 30000, NEU_LADEN = 45000, NEUE = '+';
@@ -12,10 +12,11 @@ const datum = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.';
 function lade(w) {
   const s = w.speicher, doc = s.lies('_stand');
   const warten = s.lies('_warten', []).filter(b => b.doc === doc?.id);
-  const g = deute(doc?.absaetze), listen = mitWartenden(g, warten).listen;
+  const g = deute(doc?.absaetze), ohne = (doc && s.lies('ohne:' + doc.id)) || [], wer = doc?.absaetze?.length ? standardListen(deuteVorlagen(s.lies('_vorlagen', []))) : [];
+  const alle = mitWartenden(g, warten).listen, listen = ergaenzeListen(alle, wer).filter(l => !ohne.includes(l.name)); // ohne: für diese Reise entfernt
   const heute = w.daten().heute;
   const zeit = (doc && s.lies('zeit:' + doc.id)) || zeitAusKopf(g.kopf, s.lies('_dokumente', []).find(d => d.id === doc?.id)?.geaendert, heute);
-  return { doc, warten, g, listen, heute, zeit, reise: reisestand(zeit, heute) };
+  return { was: beschreibung(g.kopf, heute), doc, warten, g, alle, ohne, listen, heute, zeit, reise: reisestand(zeit, heute) };
 }
 
 let nachlauf;
@@ -47,7 +48,7 @@ export default {
 
   seite(flaeche, w) {
     const s = w.speicher, $ = q => flaeche.querySelector(q);
-    let dokumente = s.lies('_dokumente', []), liste = s.lies('_liste', ''), ansicht = 'liste', meldung = '', hinweis = '', laedt = false, nochmal = false, erreicht = true, neu = null, uhr, zuletzt = 0, tag = w.daten().heute;
+    let dokumente = s.lies('_dokumente', []), liste = s.lies('_liste', ''), ansicht = 'liste', meldung = '', hinweis = '', laedt = false, nochmal = false, erreicht = true, neu = null, listeNeu = false, uhr, zuletzt = 0, tag = w.daten().heute;
     const versucht = new Set(); // schon gesendet, aber ohne Ergebnis: nicht pausenlos wiederholen
     const frisch = new Set(); // gerade abgehakt: bleibt an seiner Stelle, damit unter dem Finger nichts verrutscht
 
@@ -89,7 +90,7 @@ export default {
     function wechsle(id) {
       const d = dokumente.find(x => x.id === id);
       s.schreib('_stand', { id, titel: d?.titel || '', url: '', absaetze: [] });
-      ansicht = 'liste'; liste = ''; s.schreib('_liste', ''); neu = null; meldung = hinweis = ''; hole(id); spaeter(w, b => b.doc !== id); zeichne();
+      ansicht = 'liste'; liste = ''; s.schreib('_liste', ''); neu = null; listeNeu = false; meldung = hinweis = ''; hole(id); spaeter(w, b => b.doc !== id); zeichne();
     }
     async function hole(id) {
       if (laedt) { nochmal = true; return; }
@@ -160,30 +161,33 @@ export default {
     function zeichneListe(z) {
       if (!z.listen.some(l => l.name === liste)) liste = '';
       const eine = z.listen.find(l => l.name === liste);
-      const knopf = (name, titel, n) => `<button type="button" class="reiter" data-liste="${w.esc(name)}" aria-pressed="${liste === name}">${w.esc(titel)}<b>${n || '✓'}</b></button>`;
+      const knopf = (name, titel, n) => `<button type="button" class="reiter" data-liste="${w.esc(name)}" aria-pressed="${liste === name}">${w.esc(titel)}<b>${n}</b></button>`, zahl = l => offen(l).length || (l.dinge.length ? '✓' : 0);
       const alleOffen = z.listen.reduce((n, l) => n + offen(l).length, 0);
+      const fest = z.alle[0]?.nr !== -1, neuName = $('#listeName')?.value || ''; // ein Dokument ohne „Name:“ hat nur eine Liste
       const zeigen = eine ? [eine] : z.listen;
       const vorschlaege = z.reise.phase === 'dort' || z.reise.phase === 'vorbei' ? [] : fehltVielleicht(z.listen, s.lies('nicht', []));
       const tuer = ['morgen', 'los'].includes(z.reise.phase) ? s.lies('tuer:' + z.doc.id, []) : null;
-      const auf = s.lies('_auf', []), planung = !['dort', 'vorbei'].includes(z.reise.phase), tipps = planung ? erkenntnisse({ ort: ziel(z.doc.titel), zeit: z.zeit }) : { passt: [], weitere: [] };
+      const auf = s.lies('_auf', []), planung = !['dort', 'vorbei'].includes(z.reise.phase), tipps = planung ? erkenntnisse({ ort: ziel(z.doc.titel), was: z.was, zeit: z.zeit }) : { passt: [], weitere: [] };
       const bedacht = s.lies('bedacht:' + z.doc.id, []), offeneTipps = tipps.passt.filter(t => !bedacht.includes(t.text)).length;
       const getippt = $('#neu')?.value || '', fokus = flaeche.getRootNode().activeElement?.id === 'neu';
-      $('#inhalt').innerHTML = `<div class="reihe" role="group" aria-label="Liste wählen">${knopf('', 'Alle', alleOffen)}${z.listen.map(l => knopf(l.name, l.name, offen(l).length)).join('')}</div>
+      $('#inhalt').innerHTML = `<div class="reihe" role="group" aria-label="Liste wählen">${knopf('', 'Alle', alleOffen || '✓')}${z.listen.map(l => knopf(l.name, l.name, zahl(l))).join('')}${fest ? `<button type="button" class="reiter" data-a="listeNeu" aria-expanded="${listeNeu}" aria-label="Weitere Person oder Kategorie">＋</button>` : ''}</div>
+        ${listeNeu ? `<form id="listeForm" class="karte" autocomplete="off"><label for="listeName">Weitere Person oder Kategorie</label><div class="zeile"><input id="listeName" maxlength="39" placeholder="z. B. Keller"><button class="btn">Dazu</button></div>${z.ohne.length ? `<div class="knoepfe">${z.ohne.map(n => `<button type="button" class="btn leise" data-zurueck="${w.esc(n)}">${w.esc(n)} wieder dazu</button>`).join('')}</div>` : ''}</form>` : ''}
         ${tipps.passt.length ? `<details class="karte ruhig" data-auf="tipps"${auf.includes('tipps') ? ' open' : ''}><summary>${offeneTipps ? `Daran wolltet ihr denken (${offeneTipps})` : 'An alles von früher gedacht'}</summary><ul class="list">${tipps.passt.map(t => `<li class="${bedacht.includes(t.text) ? 'da' : ''}"><button type="button" class="ding" role="checkbox" aria-checked="${bedacht.includes(t.text)}" data-tipp="${w.esc(t.text)}"><span class="box"></span>${tippText(t)}</button></li>`).join('')}</ul>${tippRest(tipps.weitere).replace('<details', `<details${auf.includes('+') ? ' open' : ''}`)}</details>` : ''}
         ${zeigen.map(l => { const bleibt = d => d.da && frisch.has(l.name + '\n' + d.roh), o = l.dinge.filter(d => !d.da || bleibt(d)), da = l.dinge.filter(d => d.da && !bleibt(d));
           const spaet = z.reise.phase === 'morgen' && !/einkauf/i.test(l.name) ? o.filter(erstMorgens) : [], jetzt = o.filter(d => !spaet.includes(d)), fertig = !offen(l).length; return `<section>${eine ? '' : `<h2>${w.esc(l.name)}</h2>`}
           <ul class="list">${jetzt.map(ding).join('')}</ul>${!l.dinge.length ? '<p class="note">Noch nichts auf dieser Liste.</p>' : fertig ? '<p class="note">Alles eingepackt.</p>' : spaet.length && jetzt.every(d => d.da) ? '<p class="note">Für heute Abend ist alles eingepackt.</p>' : ''}
           ${spaet.length ? `<p class="spaet">Meist erst morgen früh</p><ul class="list">${spaet.map(ding).join('')}</ul>` : ''}
           ${da.length ? `<details data-auf="${w.esc(l.name)}"${s.lies('_auf', []).includes(l.name) ? ' open' : ''}><summary>Schon dabei (${da.length})</summary><ul class="list">${da.map(ding).join('')}</ul></details>` : ''}</section>`; }).join('')}
-        ${eine ? `<form id="neuForm" autocomplete="off"><input id="neu" enterkeyhint="done" maxlength="200" placeholder="Zu „${w.esc(eine.name)}“ hinzufügen" aria-label="Neues Ding"><button class="btn">Dazu</button></form>` : ''}
+        ${eine ? `<form id="neuForm" autocomplete="off"><input id="neu" enterkeyhint="done" maxlength="200" placeholder="Zu „${w.esc(eine.name)}“ hinzufügen" aria-label="Neues Ding"><button class="btn">Dazu</button></form>${fest ? `<button type="button" class="link" data-a="listeWeg">„${w.esc(eine.name)}“ für diese Reise entfernen</button>` : ''}` : ''}
         ${tuer ? `<details class="karte ruhig" data-auf="!${z.reise.phase}"${z.reise.phase === 'los' || s.lies('_auf', []).includes('!morgen') ? ' open' : ''}><summary>Bevor du die Tür zuziehst</summary><ul class="list">${VOR_DER_TUER.map(t => `<li class="${tuer.includes(t) ? 'da' : ''}"><button type="button" class="ding" role="checkbox" aria-checked="${tuer.includes(t)}" data-tuer="${t}"><span class="box"></span><span>${t}</span></button></li>`).join('')}</ul></details>` : ''}
         ${vorschlaege.length && z.listen.length ? `<details class="karte" data-auf="?"${s.lies('_auf', []).includes('?') ? ' open' : ''}><summary>Steht noch nirgends (${vorschlaege.length})</summary><p class="note">${eine ? `Antippen setzt es auf „${w.esc(eine.name)}“.` : 'Wähle oben erst eine Liste, dann kannst du es dazusetzen.'}</p><ul class="list">${vorschlaege.map(v => `<li class="vor"><button type="button" class="ding" data-vor="${w.esc(v)}"${eine ? '' : ' disabled'}><span class="plus">+</span><span>${w.esc(v)}</span></button><button type="button" class="nein" data-nein="${w.esc(v)}" aria-label="${w.esc(v)} brauche ich nicht">✕</button></li>`).join('')}</ul></details>` : ''}`;
+      if (listeNeu) $('#listeName').value = neuName;
       if (eine) { $('#neu').value = getippt; if (fokus) $('#neu').focus({ preventScroll: true }); }
     }
     // ---------- Neue Reise ----------
     const vorlagen = () => deuteVorlagen(s.lies('_vorlagen', []));
     function neueReise() {
-      neu = { ort: '', von: '', bis: '', woher: '', laenge: '', extras: [], haken: {} };
+      neu = { ort: '', was: '', von: '', bis: '', woher: '', laenge: '', extras: [], ohne: [], haken: {} };
       ansicht = 'naechste'; meldung = hinweis = ''; zeichne(); $('#ort').focus();
       s.loesche('_vorlagenUm'); // jetzt zählt der neueste Stand
       ladeVorlagen().then(() => { if (neu && !w.ende.aborted) { neu.laenge ||= passendeLaenge(vorlagen(), naechte(neu.von, neu.bis || neu.von)); zeichneAuswahl(); } });
@@ -191,22 +195,24 @@ export default {
     const woher = () => neu.woher || (vorlagen().length ? 'vorlage' : lade(w).listen.length ? 'letzte' : 'leer');
     /** Was auf die neue Liste kommt, samt dem, was David ab- oder angewählt hat */
     function auswahl() {
-      const l = woher() === 'vorlage' ? ausVorlagen(vorlagen(), neu.laenge, neu.extras) : woher() === 'letzte' ? fuerNaechste(lade(w).listen) : [];
+      const l = woher() === 'vorlage' ? ausVorlagen(vorlagen(), neu.laenge, neu.extras) : woher() === 'letzte' ? fuerNaechste(lade(w).listen) : standardListen(vorlagen()).map(name => ({ name, dinge: [] }));
       for (const x of l) for (const d of x.dinge) d.mit = neu.haken[x.name + '\n' + d.text] ?? d.mit;
-      return l;
+      return l.filter(x => !neu.ohne.includes(x.name));
     }
     function zeichneNaechste() {
       $('#inhalt').innerHTML = `<form id="neueReise" autocomplete="off"><h2>Neue Reise</h2><label for="ort">Wohin?</label><input id="ort" maxlength="60" required value="${w.esc(neu.ort)}">
         <div class="paar"><div><label for="von">Anreise</label><input id="von" type="date" value="${neu.von}"></div><div><label for="bis">Abreise</label><input id="bis" type="date" value="${neu.bis}"></div></div><p class="note">Tagesausflug? Dann trag zweimal denselben Tag ein oder lass die Abreise leer.</p>
+        <label for="was">Was habt ihr vor?</label><textarea id="was" rows="2" maxlength="300" placeholder="z. B. Wandern und Therme, mit dem Zug">${w.esc(neu.was)}</textarea>
         <div id="auswahl"></div><p class="meldung" id="fehler" role="alert"></p>
         <div class="knoepfe"><button class="btn">Reise anlegen</button><button type="button" class="btn leise" data-a="zurueck">Abbrechen</button></div><p class="note">Dabei entsteht ein neues Google-Dokument. Mit deiner Begleitung teilst du es dort.</p></form>`;
       zeichneAuswahl();
     }
     function zeichneAuswahl() {
       const b = vorlagen(), laengen = b.filter(x => x.art === 'laenge'), extras = b.filter(x => x.art === 'extra'), da = lade(w), zu = flaeche.querySelector('#auswahl [data-name="?"]:not([open])'), auf = [...flaeche.querySelectorAll('#auswahl details[open]')].map(x => x.dataset.name);
-      const { passt, weitere } = erkenntnisse({ ort: neu.ort, zeit: neu.von && (neu.bis || neu.von) >= neu.von ? { von: neu.von, bis: neu.bis || neu.von } : null });
+      const { passt, weitere } = erkenntnisse({ ort: neu.ort, was: neu.was, zeit: neu.von && (neu.bis || neu.von) >= neu.von ? { von: neu.von, bis: neu.bis || neu.von } : null });
       const o = (v, t, an) => `<option value="${w.esc(v)}"${an ? ' selected' : ''}>${w.esc(t)}</option>`, aktiv = flaeche.getRootNode().activeElement?.id;
       $('#auswahl').innerHTML = `${passt.length + weitere.length ? `<details class="karte ruhig" data-name="?"${zu ? '' : ' open'}><summary>Daran wolltet ihr denken (${passt.length})</summary><ul class="list">${passt.map(t => `<li class="tipp">${tippText(t)}</li>`).join('')}</ul>${tippRest(weitere).replace('<details', `<details${auf.includes('+') ? ' open' : ''}`)}</details>` : ''}
+        ${standardListen(b).length > 1 ? `<label>Wer fährt mit?</label><div class="mit">${standardListen(b).map(n => `<label class="wahl"><input type="checkbox" data-wer="${w.esc(n)}"${neu.ohne.includes(n) ? '' : ' checked'}> ${w.esc(n)}</label>`).join('')}</div>` : ''}
         <label for="woher">Womit soll die Packliste anfangen?</label><select id="woher">${b.length ? o('vorlage', 'Mit euren Vorlagen', woher() === 'vorlage') : ''}${da.listen.length ? o('letzte', `Wie bei „${ziel(da.doc.titel)}“`, woher() === 'letzte') : ''}${o('leer', 'Ganz leer', woher() === 'leer')}</select>
         ${woher() === 'vorlage' ? `${laengen.length ? `<label for="laenge">Wie lange?</label><select id="laenge">${o('', 'Nur das Nötigste („Immer“)', !neu.laenge)}${laengen.map(x => o(x.name, x.name, neu.laenge === x.name)).join('')}</select>` : ''}${extras.map(x => `<label class="wahl"><input type="checkbox" data-extra="${w.esc(x.name)}"${neu.extras.includes(x.name) ? ' checked' : ''}> ${w.esc(x.name)}</label>`).join('')}` : ''}
         ${auswahl().map((l, i) => `<details data-name="${w.esc(l.name)}"${auf.includes(l.name) ? ' open' : ''}><summary>${w.esc(l.name)}&nbsp;<span data-zahl="${i}"></span></summary><ul class="list">${l.dinge.map((d, j) => `<li><label class="wahl"><input type="checkbox" data-w="${i},${j}"${d.mit ? ' checked' : ''}> ${w.esc(d.text)}</label></li>`).join('')}</ul></details>`).join('')}`;
@@ -231,6 +237,7 @@ export default {
       const alle = z.listen.flatMap(l => l.dinge), da = alle.filter(d => d.da).length;
       const wege = ['vorher', 'morgen', 'los', 'offen'].includes(z.reise.phase) ? amWeg(z.listen, w.daten().termine, z.heute) : [];
       $('#kopf').innerHTML = `<div class="karte wichtig"><div>${z.reise.text ? `<b>${z.reise.text}</b> · ` : ''}<button type="button" class="link" data-a="zeit">${z.zeit ? spanne(z.zeit) : 'Zeitraum eintragen'}</button></div>
+        ${z.was ? `<div class="was">${w.esc(z.was)}</div>` : ''}
         <svg class="balken" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4" class="leer"/><rect width="${alle.length ? da / alle.length * 100 : 0}" height="4" class="voll"/></svg>
         <div class="sub">${da} von ${alle.length} eingepackt${z.warten.length ? ' · wird übertragen …' : ''}</div></div>
         ${wege.map(x => `<p class="karte ruhig">Im Kalender steht ${wannKurz(x.tag, z.heute)} „${w.esc(x.titel)}“. Nimm dort alles von der Liste „${w.esc(x.liste)}“ mit.</p>`).join('')}
@@ -248,6 +255,12 @@ export default {
       neuladen: () => { meldung = ''; hole(); zeichne(); },
       zurueck: () => { ansicht = s.lies('_stand') ? 'liste' : 'leer'; neu = null; zeichne(); },
       zeit: () => { ansicht = 'zeit'; zeichne(); $('#zeitIn').focus(); },
+      listeNeu: () => { listeNeu = !listeNeu; zeichne(); if (listeNeu) $('#listeName').focus(); },
+      listeWeg() {
+        const z = lade(w), name = liste, k = 'ohne:' + z.doc.id, n = z.listen.find(l => l.name === name)?.dinge.length;
+        s.schreib(k, [...z.ohne, name]); liste = ''; s.schreib('_liste', ''); zeichne();
+        w.melde(`„${name}“ ist für diese Reise weg.${n ? ' Im Dokument bleibt die Liste stehen.' : ''}`, () => { s.schreib(k, s.lies(k, []).filter(x => x !== name)); if (!w.ende.aborted) zeichne(); });
+      },
       async teilen() {
         const z = lade(w), text = alsText(z.doc.titel, z.listen);
         try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); w.melde('Liste kopiert'); } } catch (e) { if (e.name !== 'AbortError') w.melde('Teilen hat nicht geklappt.'); }
@@ -260,18 +273,33 @@ export default {
       if (d.liste !== undefined) { liste = d.liste; frisch.clear(); s.schreib('_liste', liste); return zeichne(); }
       if (d.tuer) { const k = 'tuer:' + lade(w).doc.id, t = s.lies(k, []); s.schreib(k, t.includes(d.tuer) ? t.filter(x => x !== d.tuer) : [...t, d.tuer]); return zeichne(); }
       if (d.tipp) { const k = 'bedacht:' + lade(w).doc.id, t = s.lies(k, []); s.schreib(k, t.includes(d.tipp) ? t.filter(x => x !== d.tipp) : [...t, d.tipp]); return zeichne(); }
+      if (d.zurueck) { nimmDazu(d.zurueck); return; }
       if (d.nein) { s.schreib('nicht', [...s.lies('nicht', []), d.nein]); return zeichne(); }
       if (d.vor) return dazu(d.vor);
       if (d.roh !== undefined) {
         const z = lade(w), nr = +d.nr, l = z.listen.find(x => x.dinge.some(y => y.nr === nr)), an = b.getAttribute('aria-checked') !== 'true';
         if (l && an) frisch.add(l.name + '\n' + d.roh);
-        if (l) aendern({ art: 'haken', liste: l.name, roh: d.roh, nr, an, einzig: z.listen.flatMap(x => x.dinge).filter(x => x.roh === d.roh).length === 1 }, an ? `„${b.textContent.trim()}“ eingepackt` : `„${b.textContent.trim()}“ wieder offen`);
+        if (l) aendern({ art: 'haken', liste: l.name, roh: d.roh, nr, an, einzig: z.alle.flatMap(x => x.dinge).filter(x => x.roh === d.roh).length === 1 }, an ? `„${b.textContent.trim()}“ eingepackt` : `„${b.textContent.trim()}“ wieder offen`);
       }
     });
+    /** Weitere Liste: eine entfernte kommt zurück, eine neue entsteht im Dokument hinter der letzten. */
+    function nimmDazu(name) {
+      const z = lade(w), k = 'ohne:' + z.doc.id, gleich = n => n.toLowerCase() === name.toLowerCase();
+      if (z.ohne.some(gleich)) s.schreib(k, z.ohne.filter(n => !gleich(n)));
+      const da = lade(w).listen.find(l => gleich(l.name));
+      listeNeu = false; liste = da?.name || name; s.schreib('_liste', liste);
+      if (da) return zeichne();
+      legeAn(name);
+    }
+    function legeAn(name) {
+      const l = lade(w).alle.at(-1);
+      aendern({ art: 'neu', liste: name, neueListe: name, titel: l?.roh || '', nr: l?.nr || 0, text: name + ':' }, `Liste „${name}“ angelegt`);
+    }
     function dazu(text) {
       const z = lade(w), l = z.listen.find(x => x.name === liste), wo = schonDrauf(z.listen, text);
       if (!l || !text.trim()) return false;
       if (wo) { w.melde(`Steht schon auf der Liste „${wo}“.`); return false; }
+      if (l.fehlt) legeAn(l.name);
       aendern({ art: 'neu', liste: l.name, titel: l.roh, nr: l.nr, text: text.trim() }, `„${text.trim()}“ kommt auf die Liste`);
       return true;
     }
@@ -287,18 +315,20 @@ export default {
       if (id) { const d = auswahl()[+id.split(',')[0]], k = d.name + '\n' + d.dinge[+id.split(',')[1]].text; neu.haken[k] = t.checked; zeichneZahlen(); }
       else if (t.id === 'laenge') { neu.laenge = t.value; zeichneAuswahl(); }
       else if (t.id === 'woher') { neu.woher = t.value; zeichneAuswahl(); }
+      else if (t.dataset.wer) { neu.ohne = t.checked ? neu.ohne.filter(x => x !== t.dataset.wer) : [...neu.ohne, t.dataset.wer]; zeichneAuswahl(); }
       else if (t.dataset.extra) { neu.extras = t.checked ? [...neu.extras, t.dataset.extra] : neu.extras.filter(x => x !== t.dataset.extra); zeichneAuswahl(); }
     });
     flaeche.addEventListener('input', e => {
-      if (!neu || !['ort', 'von', 'bis'].includes(e.target.id)) return;
+      if (!neu || !['ort', 'von', 'bis', 'was'].includes(e.target.id)) return;
       neu[e.target.id] = e.target.value;
-      if (e.target.id === 'ort') return zeichneAuswahl();
+      if (['ort', 'was'].includes(e.target.id)) return zeichneAuswahl();
       const n = naechte(neu.von, neu.bis || neu.von), l = passendeLaenge(vorlagen(), n); // neues Datum schlägt die Länge neu vor
       if (n >= 0 && l) neu.laenge = l;
       zeichneAuswahl();
     });
     flaeche.addEventListener('submit', async e => {
       e.preventDefault();
+      if (e.target.id === 'listeForm') { const n = listenName($('#listeName').value); if (n) nimmDazu(n); }
       if (e.target.id === 'neuForm') { const t = $('#neu').value; $('#neu').value = ''; dazu(t); }
       if (e.target.id === 'zeitForm') {
         const z = lade(w), r = leseReisezeit($('#zeitIn').value, z.heute);
@@ -307,16 +337,17 @@ export default {
       }
       if (e.target.id === 'neueReise') {
         const von = neu.von, bis = neu.bis || von, ort = neu.ort.trim(), zeit = von ? { von, bis } : null, jahr = (von || w.daten().heute).slice(0, 4);
+        const was = neu.was.replace(/\s+/g, ' ').trim().replace(/:+$/, '');
         const fehler = !ort ? 'Wohin geht es?' : neu.bis && !von ? 'Trag bitte auch die Anreise ein.' : zeit && bis < von ? 'Die Abreise liegt vor der Anreise.' : '';
         $('#fehler').textContent = fehler;
         if (fehler) return;
         const lang = d => `${+d.slice(8, 10)}.${+d.slice(5, 7)}.${d.slice(0, 4)}`, basis = `Packliste ${ort} ${jahr}`, titel = von && dokumente.some(d => d.titel === basis) ? `Packliste ${ort} (${datum(von)}) ${jahr}` : basis; // zweites Mal im selben Jahr
         const knopf = e.target.querySelector('.btn'); knopf.disabled = true;
         try {
-          const r = await w.skript({ art: 'anlegen', titel, absaetze: [...(zeit ? [von === bis ? `Tagesausflug am ${lang(von)}` : `${lang(von)} bis ${lang(bis)}`, ''] : []), ...(auswahl().length ? absaetzeAus(auswahl()) : ['Gemeinsam:'])] });
+          const r = await w.skript({ art: 'anlegen', titel, absaetze: [...(zeit ? [von === bis ? `Tagesausflug am ${lang(von)}` : `${lang(von)} bis ${lang(bis)}`] : []), ...(was ? [was] : []), ...(zeit || was ? [''] : []), ...(auswahl().length ? absaetzeAus(auswahl()) : ['Gemeinsam:'])] });
           if (r.fehler && !r.id) { w.melde('Das hat nicht geklappt.'); knopf.disabled = false; return; }
           dokumente = [{ id: r.id, titel: r.titel || titel, geaendert: Date.now() }, ...dokumente.filter(d => d.id !== r.id)]; s.schreib('_dokumente', dokumente);
-          if (zeit && !r.fehler) s.schreib('zeit:' + r.id, zeit);
+          if (!r.fehler) { if (zeit) s.schreib('zeit:' + r.id, zeit); if (neu.ohne.length) s.schreib('ohne:' + r.id, neu.ohne); }
           s.schreib('_gewaehlt', { id: r.id, tag: w.daten().heute });
           w.melde(r.fehler ? 'Diese Packliste gibt es schon, hier ist sie.' : 'Angelegt. Teile es jetzt im Dokument mit deiner Begleitung.');
           if (!w.ende.aborted) wechsle(r.id);
