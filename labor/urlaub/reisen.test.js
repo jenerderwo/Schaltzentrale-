@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ausVorlagen, deuteVorlagen, ordneReisen, leseReisezeit, passendeLaenge, standardReise, zeitAusKopf } from './reisen.js';
+import { ausVorlagen, deuteVorlagen, ordneReisen, leseReisezeit, passendeLaenge, relevant, standardReise, zeitAusKopf } from './reisen.js';
 const Z = (von, bis) => ({ von, bis }), D = (id, titel = 'Packliste ' + id) => ({ id, titel });
 test('Laufende Reise zuerst, dann die nächste, dann ohne Datum, dann vergangene', () => {
   const zeiten = { alt: Z('2026-05-01', '2026-05-03'), aelter: Z('2025-05-01', '2025-05-03'), spaet: Z('2027-08-01', '2027-08-09'), jetzt: Z('2026-12-28', '2027-01-03'), bald: Z('2027-02-01', '2027-02-02') };
@@ -38,4 +38,14 @@ test('Ein einzelner Tag ist auch ein Zeitraum', () => {
   for (const s of ['Tagesausflug am 3.8.2027', 'am 3.8.', '3.8.']) assert.deepEqual(leseReisezeit(s, '2027-01-01'), Z('2027-08-03', '2027-08-03'), s);
   assert.equal(leseReisezeit('3.8. bis 10.8.', '2027-01-01').bis, '2027-08-10');
   assert.equal(leseReisezeit('Treffpunkt 3.8. um 10', '2027-01-01'), null);
+});
+test('Erkenntnisse: nur erkennbar Unpassendes fällt zurück, „immer“ nie', () => {
+  const r = 'Seeland, August 2026', l = ['Im Seeland kein Bargeld am Automaten', 'Dicke Socken doppelt', 'IMMER Badesachen, auch im Winter', 'Sonnencreme reicht nicht', 'Beim Tagesausflug früher los', 'Bettwäsche mitbringen'].map(text => ({ text, reise: r }));
+  const p = (ort, zeit) => relevant(l, { ort, zeit }).passt.map(x => l.findIndex(y => y.text === x.text)).join('');
+  assert.equal(p('Bergdorf', Z('2027-08-01', '2027-08-05')), '2135');
+  assert.equal(p('Bergdorf', Z('2026-12-28', '2027-01-03')), '215');
+  assert.equal(p('Neustadt', Z('2027-08-01', '2027-08-01')), '2134');
+  assert.equal(p('Seelander Hütte', Z('2027-08-01', '2027-08-05')), '01235');
+  assert.equal(p('Bergdorf', null), '21345');
+  const x = relevant(l, { ort: 'Bergdorf', zeit: null }); assert.equal(x.passt.length + x.weitere.length, l.length);
 });

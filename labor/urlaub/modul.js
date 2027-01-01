@@ -1,6 +1,6 @@
 // Urlaub: Countdown und gemeinsame Packliste. Quelle ist ein Google-Dokument, das auch andere bearbeiten.
 import { absaetzeAus, alsText, amWeg, deute, erstMorgens, fehltVielleicht, fuerNaechste, mitWartenden, offen, reisestand, schonDrauf, tageBis, VOR_DER_TUER, ziel } from './logik.js';
-import { ausVorlagen, deuteVorlagen, leseReisezeit, naechte, ordneReisen, passendeLaenge, standardReise, zeitAusKopf } from './reisen.js';
+import { ausVorlagen, deuteVorlagen, leseReisezeit, naechte, ordneReisen, passendeLaenge, relevant, standardReise, zeitAusKopf } from './reisen.js';
 import { deute as deuteErkenntnisse, istErkenntnisDokument } from '../erkenntnisse/logik.js';
 
 const FRIST = 5000, WIEDER = 30000, NEU_LADEN = 45000, NEUE = '+';
@@ -61,6 +61,15 @@ export default {
     const gewaehlt = () => { const g = s.lies('_gewaehlt'); return g?.tag === w.daten().heute ? g.id : ''; };
     function merkeZeit(d, kopf) { if (d) s.schreib('_zeiten', { ...s.lies('_zeiten', {}), [d.id]: { um: d.geaendert, zeit: zeitAusKopf(kopf, d.geaendert, w.daten().heute) } }); }
     const ungelesen = () => dokumente.filter(d => !s.lies('zeit:' + d.id) && s.lies('_zeiten', {})[d.id]?.um !== d.geaendert);
+    /** Dokument mit Vorlagen und Erkenntnissen, nur wenn es sich geändert hat */
+    async function ladeVorlagen() {
+      const d = s.lies('_vorlageDok');
+      if (!d || s.lies('_vorlagenUm') === d.id + d.geaendert) return;
+      try { const r = await w.skript({ art: 'lesen', id: d.id, befehle: [] }); if (r?.absaetze) { s.schreib('_vorlagen', r.absaetze); s.schreib('_vorlagenUm', d.id + d.geaendert); } } catch { /* beim nächsten Öffnen */ }
+    }
+    const erkenntnisse = ziel => relevant(deuteErkenntnisse(s.lies('_vorlagen', [])).reisen.flatMap(r => r.punkte.map(p => ({ text: p.text, reise: r.name }))), ziel);
+    const tippText = t => `<span>${w.esc(t.text)}<span class="sub">${w.esc(t.reise)}</span></span>`;
+    const tippRest = l => l.length ? `<details data-auf="+" data-name="+"><summary>Betrifft eher andere Reisen (${l.length})</summary><ul class="list">${l.map(t => `<li class="tipp">${tippText(t)}</li>`).join('')}</ul></details>` : '';
     /** Wann die anderen Reisen sind, steht in ihren Dokumenten. Gelesen wird nur, was neu ist oder sich geändert hat. */
     async function leseZeiten() {
       try {
@@ -71,7 +80,9 @@ export default {
         }
       } catch { /* beim nächsten Öffnen */ }
       if (w.ende.aborted) return;
-      zeichneWahl();
+      await ladeVorlagen();
+      if (w.ende.aborted) return;
+      zeichneWahl(); if (ansicht === 'liste') zeichne();
       const beste = standardReise(reisen());
       if (!gewaehlt() && ansicht === 'liste' && beste && beste !== s.lies('_stand')?.id) wechsle(beste);
     }
@@ -91,7 +102,7 @@ export default {
           if (!id) {
             const r = await w.skript({ art: 'dokumente' });
             if (!r?.dokumente) throw new Error('alt');
-            s.schreib('_vorlageDok', r.dokumente.find(d => istErkenntnisDokument(d.titel))?.id || '');
+            s.schreib('_vorlageDok', r.dokumente.find(d => istErkenntnisDokument(d.titel)) || null);
             dokumente = r.dokumente.filter(d => !istErkenntnisDokument(d.titel)); /* die Sammlung fürs nächste Mal ist keine Reise */ s.schreib('_dokumente', dokumente);
             const da = s.lies('_stand')?.id;
             id = gewaehlt() || (ungelesen().length && dokumente.some(d => d.id === da) ? da : standardReise(reisen()));
@@ -154,8 +165,11 @@ export default {
       const zeigen = eine ? [eine] : z.listen;
       const vorschlaege = z.reise.phase === 'dort' || z.reise.phase === 'vorbei' ? [] : fehltVielleicht(z.listen, s.lies('nicht', []));
       const tuer = ['morgen', 'los'].includes(z.reise.phase) ? s.lies('tuer:' + z.doc.id, []) : null;
+      const auf = s.lies('_auf', []), planung = !['dort', 'vorbei'].includes(z.reise.phase), tipps = planung ? erkenntnisse({ ort: ziel(z.doc.titel), zeit: z.zeit }) : { passt: [], weitere: [] };
+      const bedacht = s.lies('bedacht:' + z.doc.id, []), offeneTipps = tipps.passt.filter(t => !bedacht.includes(t.text)).length;
       const getippt = $('#neu')?.value || '', fokus = flaeche.getRootNode().activeElement?.id === 'neu';
       $('#inhalt').innerHTML = `<div class="reihe" role="group" aria-label="Liste wählen">${knopf('', 'Alle', alleOffen)}${z.listen.map(l => knopf(l.name, l.name, offen(l).length)).join('')}</div>
+        ${tipps.passt.length ? `<details class="karte ruhig" data-auf="tipps"${auf.includes('tipps') ? ' open' : ''}><summary>${offeneTipps ? `Daran wolltet ihr denken (${offeneTipps})` : 'An alles von früher gedacht'}</summary><ul class="list">${tipps.passt.map(t => `<li class="${bedacht.includes(t.text) ? 'da' : ''}"><button type="button" class="ding" role="checkbox" aria-checked="${bedacht.includes(t.text)}" data-tipp="${w.esc(t.text)}"><span class="box"></span>${tippText(t)}</button></li>`).join('')}</ul>${tippRest(tipps.weitere).replace('<details', `<details${auf.includes('+') ? ' open' : ''}`)}</details>` : ''}
         ${zeigen.map(l => { const bleibt = d => d.da && frisch.has(l.name + '\n' + d.roh), o = l.dinge.filter(d => !d.da || bleibt(d)), da = l.dinge.filter(d => d.da && !bleibt(d));
           const spaet = z.reise.phase === 'morgen' && !/einkauf/i.test(l.name) ? o.filter(erstMorgens) : [], jetzt = o.filter(d => !spaet.includes(d)), fertig = !offen(l).length; return `<section>${eine ? '' : `<h2>${w.esc(l.name)}</h2>`}
           <ul class="list">${jetzt.map(ding).join('')}</ul>${!l.dinge.length ? '<p class="note">Noch nichts auf dieser Liste.</p>' : fertig ? '<p class="note">Alles eingepackt.</p>' : spaet.length && jetzt.every(d => d.da) ? '<p class="note">Für heute Abend ist alles eingepackt.</p>' : ''}
@@ -171,8 +185,8 @@ export default {
     function neueReise() {
       neu = { ort: '', von: '', bis: '', woher: '', laenge: '', extras: [], haken: {} };
       ansicht = 'naechste'; meldung = hinweis = ''; zeichne(); $('#ort').focus();
-      const id = s.lies('_vorlageDok');
-      if (id) w.skript({ art: 'lesen', id, befehle: [] }).then(r => { if (!r?.absaetze) return; s.schreib('_vorlagen', r.absaetze); if (neu && !w.ende.aborted) { neu.laenge ||= passendeLaenge(vorlagen(), naechte(neu.von, neu.bis || neu.von)); zeichneAuswahl(); } }).catch(() => {});
+      s.loesche('_vorlagenUm'); // jetzt zählt der neueste Stand
+      ladeVorlagen().then(() => { if (neu && !w.ende.aborted) { neu.laenge ||= passendeLaenge(vorlagen(), naechte(neu.von, neu.bis || neu.von)); zeichneAuswahl(); } });
     }
     const woher = () => neu.woher || (vorlagen().length ? 'vorlage' : lade(w).listen.length ? 'letzte' : 'leer');
     /** Was auf die neue Liste kommt, samt dem, was David ab- oder angewählt hat */
@@ -189,10 +203,10 @@ export default {
       zeichneAuswahl();
     }
     function zeichneAuswahl() {
-      const b = vorlagen(), laengen = b.filter(x => x.art === 'laenge'), extras = b.filter(x => x.art === 'extra'), da = lade(w), auf = [...flaeche.querySelectorAll('#auswahl details[open]')].map(x => x.dataset.name);
-      const tipps = deuteErkenntnisse(s.lies('_vorlagen', [])).reisen.flatMap(r => r.punkte.map(p => ({ p: p.text, r: r.name })));
+      const b = vorlagen(), laengen = b.filter(x => x.art === 'laenge'), extras = b.filter(x => x.art === 'extra'), da = lade(w), zu = flaeche.querySelector('#auswahl [data-name="?"]:not([open])'), auf = [...flaeche.querySelectorAll('#auswahl details[open]')].map(x => x.dataset.name);
+      const { passt, weitere } = erkenntnisse({ ort: neu.ort, zeit: neu.von && (neu.bis || neu.von) >= neu.von ? { von: neu.von, bis: neu.bis || neu.von } : null });
       const o = (v, t, an) => `<option value="${w.esc(v)}"${an ? ' selected' : ''}>${w.esc(t)}</option>`, aktiv = flaeche.getRootNode().activeElement?.id;
-      $('#auswahl').innerHTML = `${tipps.length ? `<details class="karte ruhig" data-name="?"${auf.includes('?') || tipps.length < 4 ? ' open' : ''}><summary>Daran wolltet ihr denken (${tipps.length})</summary><ul class="list">${tipps.map(t => `<li class="tipp">${w.esc(t.p)}<span class="sub">${w.esc(t.r)}</span></li>`).join('')}</ul></details>` : ''}
+      $('#auswahl').innerHTML = `${passt.length + weitere.length ? `<details class="karte ruhig" data-name="?"${zu ? '' : ' open'}><summary>Daran wolltet ihr denken (${passt.length})</summary><ul class="list">${passt.map(t => `<li class="tipp">${tippText(t)}</li>`).join('')}</ul>${tippRest(weitere).replace('<details', `<details${auf.includes('+') ? ' open' : ''}`)}</details>` : ''}
         <label for="woher">Womit soll die Packliste anfangen?</label><select id="woher">${b.length ? o('vorlage', 'Mit euren Vorlagen', woher() === 'vorlage') : ''}${da.listen.length ? o('letzte', `Wie bei „${ziel(da.doc.titel)}“`, woher() === 'letzte') : ''}${o('leer', 'Ganz leer', woher() === 'leer')}</select>
         ${woher() === 'vorlage' ? `${laengen.length ? `<label for="laenge">Wie lange?</label><select id="laenge">${o('', 'Nur das Nötigste („Immer“)', !neu.laenge)}${laengen.map(x => o(x.name, x.name, neu.laenge === x.name)).join('')}</select>` : ''}${extras.map(x => `<label class="wahl"><input type="checkbox" data-extra="${w.esc(x.name)}"${neu.extras.includes(x.name) ? ' checked' : ''}> ${w.esc(x.name)}</label>`).join('')}` : ''}
         ${auswahl().map((l, i) => `<details data-name="${w.esc(l.name)}"${auf.includes(l.name) ? ' open' : ''}><summary>${w.esc(l.name)}&nbsp;<span data-zahl="${i}"></span></summary><ul class="list">${l.dinge.map((d, j) => `<li><label class="wahl"><input type="checkbox" data-w="${i},${j}"${d.mit ? ' checked' : ''}> ${w.esc(d.text)}</label></li>`).join('')}</ul></details>`).join('')}`;
@@ -245,6 +259,7 @@ export default {
       if (d.a) return AKTION[d.a]();
       if (d.liste !== undefined) { liste = d.liste; frisch.clear(); s.schreib('_liste', liste); return zeichne(); }
       if (d.tuer) { const k = 'tuer:' + lade(w).doc.id, t = s.lies(k, []); s.schreib(k, t.includes(d.tuer) ? t.filter(x => x !== d.tuer) : [...t, d.tuer]); return zeichne(); }
+      if (d.tipp) { const k = 'bedacht:' + lade(w).doc.id, t = s.lies(k, []); s.schreib(k, t.includes(d.tipp) ? t.filter(x => x !== d.tipp) : [...t, d.tipp]); return zeichne(); }
       if (d.nein) { s.schreib('nicht', [...s.lies('nicht', []), d.nein]); return zeichne(); }
       if (d.vor) return dazu(d.vor);
       if (d.roh !== undefined) {
@@ -277,7 +292,7 @@ export default {
     flaeche.addEventListener('input', e => {
       if (!neu || !['ort', 'von', 'bis'].includes(e.target.id)) return;
       neu[e.target.id] = e.target.value;
-      if (e.target.id === 'ort') return;
+      if (e.target.id === 'ort') return zeichneAuswahl();
       const n = naechte(neu.von, neu.bis || neu.von), l = passendeLaenge(vorlagen(), n); // neues Datum schlägt die Länge neu vor
       if (n >= 0 && l) neu.laenge = l;
       zeichneAuswahl();
@@ -339,7 +354,7 @@ export default {
 function beispielSkript() {
   const A = (text, durch = false) => ({ text, durch, titel: false, kasten: false }), H = text => ({ ...A(text), titel: true });
   const docs = { d1: { id: 'd1', titel: 'Packliste Seeland 2026', absaetze: [A('30.12. bis 5.1.'), A(''), A('Mia:'), A(''), A('2 Taschenlampen'), A('Kompass', true), A('Luftmatratze'), A(''), A('Alex:'), A(''), A('Drachen'), A('Fernglas'), A('Zahnbürste'), A('Frisbee', true), A('Karten zum Spielen'), A(''), A('Musterweg:'), A('Angel'), A('Schlitten'), A(''), A('Einkaufen:'), A(''), A('Brot'), A('Äpfel')] }, d2: { id: 'd2', titel: 'Packliste Bergdorf 2026', absaetze: [A('1.5.2026 bis 3.5.2026'), A('Alex:'), A('Wanderschuhe', true)] },
-    d3: { id: 'd3', titel: 'Beispiel: Packlisten und Erkenntnisse', absaetze: [H('Erkenntnisse aus Reisen'), H('Bergdorf'), A('Immer eine Taschenlampe mitnehmen'), H('Listen zum Kopieren'), H('Immer'), A('Mia:'), A('Ausweis'), A('Taschenlampe'), A('Alex:'), A('Ausweis'), H('Kurz: 1 bis 3 Nächte'), A('Mia:'), A('1 Pullover'), H('Eine Woche: 4 bis 8 Nächte'), A('Mia:'), A('2 Pullover'), A('Alex:'), A('Buch'), H('Selbst kochen'), A('Gemeinsam:'), A('Topf'), H('Tagesausflug'), A('Gemeinsam:'), A('Brotzeit')] } };
+    d3: { id: 'd3', titel: 'Beispiel: Packlisten und Erkenntnisse', absaetze: [H('Erkenntnisse aus Reisen'), H('Bergdorf'), A('Immer eine Taschenlampe mitnehmen'), A('In Bergdorf hat sonntags alles zu'), H('Listen zum Kopieren'), H('Immer'), A('Mia:'), A('Ausweis'), A('Taschenlampe'), A('Alex:'), A('Ausweis'), H('Kurz: 1 bis 3 Nächte'), A('Mia:'), A('1 Pullover'), H('Eine Woche: 4 bis 8 Nächte'), A('Mia:'), A('2 Pullover'), A('Alex:'), A('Buch'), H('Selbst kochen'), A('Gemeinsam:'), A('Topf'), H('Tagesausflug'), A('Gemeinsam:'), A('Brotzeit')] } };
   return a => {
     if (a.art === 'dokumente') return { dokumente: Object.values(docs).map((d, i) => ({ id: d.id, titel: d.titel, geaendert: Date.now() - i * 864e5 })) };
     if (a.art === 'anlegen') { docs.neu = { id: 'neu', titel: a.titel, absaetze: a.absaetze.map(t => A(t)) }; return { id: 'neu', titel: a.titel, url: 'https://docs.google.com/' }; }

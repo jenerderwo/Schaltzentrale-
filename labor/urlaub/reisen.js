@@ -74,3 +74,29 @@ export function ausVorlagen(bloecke, laenge, extras = []) {
   }
   return r;
 }
+
+// ---------- Erkenntnisse früherer Reisen ----------
+const MONATSWOERTER = /^(januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|urlaub|reise|ausflug|tagesausflug|wochenende)$/;
+/** Ortsnamen ohne Endung, damit „Belgien“ auch in „belgische“ steckt */
+const orte = s => kurz(s).toLowerCase().split(/[^a-zäöüß]+/).filter(x => x.length >= 4 && !MONATSWOERTER.test(x)).map(x => x.slice(0, Math.max(4, x.length - 2)));
+const SAISON = [[/winter|schnee|\bski|glatteis|frost/i, [11, 12, 1, 2, 3]], [/sommer|hitze|sonnenbrand|sonnencreme|mücken/i, [5, 6, 7, 8, 9]], [/weihnacht|silvester/i, [12, 1]]];
+function monate({ von, bis }) {
+  const r = [];
+  for (let j = +von.slice(0, 4), m = +von.slice(5, 7); r.length < 12 && (j < +bis.slice(0, 4) || (j === +bis.slice(0, 4) && m <= +bis.slice(5, 7))); m === 12 ? (m = 1, j++) : m++) r.push(m);
+  return r;
+}
+/**
+ * Was gilt für diese Reise? liste: [{ text, reise }], ziel: { ort, zeit: { von, bis } oder null } → { passt, weitere }
+ * Im Zweifel passt es: Aussortiert wird nur, was erkennbar an einen anderen Ort, eine andere Jahreszeit oder Dauer gebunden ist.
+ */
+export function relevant(liste, { ort, zeit }) {
+  const hier = orte(ort), passt = [], weitere = [];
+  for (const e of liste) {
+    const t = e.text.toLowerCase(), dort = hier.some(o => t.includes(o) || e.reise.toLowerCase().includes(o)), immer = /\b(immer|jedes mal)\b/.test(t), tag = zeit && zeit.von === zeit.bis;
+    const fremd = !dort && orte(e.reise).some(o => t.includes(o));
+    const jahreszeit = !!zeit && SAISON.some(([re, m]) => re.test(t) && !monate(zeit).some(x => m.includes(x)));
+    const dauer = !!zeit && (tag ? /unterkunft|ferienwohnung|hotel|bettwäsche|übernacht|nächte/.test(t) : /tagesausfl/.test(t));
+    (immer || !(fremd || jahreszeit || dauer) ? passt : weitere).push({ ...e, rang: dort ? 0 : immer ? 1 : 2 });
+  }
+  return { passt: passt.sort((a, b) => a.rang - b.rang), weitere };
+}

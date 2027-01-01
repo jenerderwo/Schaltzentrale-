@@ -28,5 +28,5 @@ details[open]>summary::before{transform:rotate(90deg);transform-origin:5px 55%}
 .spaet{margin:14px 0 2px;font-size:14px;font-weight:600;color:var(--soft)}
 #reise{width:100%;font-size:18px;font-weight:600;margin:4px 0 10px}
 .paar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.tipp{padding:8px 0;overflow-wrap:anywhere}.tipp .sub{display:block}
+.tipp{padding:8px 0;overflow-wrap:anywhere}.tipp .sub,.ding .sub{display:block}
 #auswahl{margin-top:14px}
