@@ -28,7 +28,7 @@ export const EXPERIMENTE = [
   { id: 'werkrechner', name: 'Werkrechner', kurz: 'Acht kleine Rechner für die Werkbank, von der Saitenlage bis zum Kondensator.', bereich: 'werkstatt' },
   { id: 'holzluft', name: 'Holz und Luft', kurz: 'Schätzt aus dem Wetter, wie trocken die Werkstatt wird, und wie viel Holz sich dadurch bewegt.', bereich: 'werkstatt', karte: true },
   { id: 'klopfton', name: 'Klopfton', kurz: 'Hört Klopftöne, vergleicht vorher und nachher und schätzt, wie steif ein Deckenholz ist.', bereich: 'werkstatt' },
-  { id: 'urlaub', name: 'Urlaub', kurz: 'Eure gemeinsame Packliste aus dem Google-Dokument, mit Abhaken und Countdown.', bereich: 'urlaub', karte: true, skript: true, direkt: 'Packliste', vonAnfang: true },
+  { id: 'urlaub', name: 'Packliste', kurz: 'Eure gemeinsame Packliste aus dem Google-Dokument, mit Abhaken und Countdown.', bereich: 'urlaub', karte: true, skript: true, direkt: 'Packliste', vonAnfang: true },
   { id: 'unterkuenfte', name: 'Unterkünfte', kurz: 'Hält fest, wo ihr gut geschlafen habt, was es gekostet hat und ob ihr wieder hinwollt.', bereich: 'urlaub', direkt: 'Unterkünfte', vonAnfang: true },
   { id: 'erkenntnisse', name: 'Erkenntnisse', kurz: 'Hält fest, was ihr aus einer Reise gelernt habt, als Grundlage für die nächsten Listen und Pläne.', bereich: 'urlaub', direkt: 'Erkenntnisse', vonAnfang: true },
   { id: 'urlaubsmodus', name: 'Urlaubsmodus', kurz: 'Räumt vor der Reise deine Aufgaben aus dem Weg und lässt Abläufe bis zur Rückkehr ruhen.', bereich: 'urlaub', karte: true, skript: true, direkt: 'Urlaubsmodus' }

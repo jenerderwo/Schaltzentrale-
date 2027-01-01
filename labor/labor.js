@@ -194,7 +194,7 @@ export async function starteLabor(app) {
     $('laborBlock').hidden = !EXPERIMENTE.length;
   }
   function zeichneListe() {
-    const gruppen = { uebersicht: 'Alltag', werkstatt: 'Werkstatt', urlaub: 'Urlaub' };
+    const gruppen = { uebersicht: 'Alltag', werkstatt: 'Werkstatt', urlaub: 'Reisen' };
     $('laborListe').innerHTML = '<p class="note">Lauter Versuche. Alles ist anfangs aus. Was dir gefällt, bleibt an, den Rest lässt du einfach aus.</p>'
       + Object.entries(gruppen).map(([b, titel]) => {
         const teil = EXPERIMENTE.filter(x => x.bereich === b);
